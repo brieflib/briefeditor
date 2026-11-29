@@ -4,10 +4,16 @@ import {Display, isSchemaContain, isSchemaContainNodeName} from "@/core/normaliz
 import {CursorPosition, getCursorPositionFrom} from "@/core/shared/type/cursor-position";
 import {
     charLengthBefore,
-    getBlockElement, getElement, getPreviousLine,
+    getBlockElement,
+    getElement,
+    getPreviousLine, getRootElement,
     hasSelfCloseDescendant,
     imageBlockClass,
-    imageSizeClasses, isOnlySelfClose, removeCurrentEmptyBlock, removePrecedingElement, removePreviousImageBlock
+    imageSizeClasses,
+    isOnlySelfClose,
+    removeCurrentEmptyBlock,
+    removePrecedingElement,
+    removePreviousImageBlock
 } from "@/core/shared/element-util";
 import {Carrier} from "@/core/carrier/carrier";
 import {Attributes} from "@/core/command/type/command";
@@ -136,7 +142,11 @@ export function backspaceBlockNew(contentEditable: HTMLElement,
                                   cursorPosition: CursorPosition): BackspaceBlockResult {
     const lastLine = getElement(contentEditable, cursorPosition.endContainer, [Display.List]);
     if (lastLine) {
-        return {action: BackspaceBlockAction.Fallthrough};
+        // A list item merges into the text line above it; other list cases belong to the list handlers.
+        const previousLine = getPreviousLine(contentEditable, lastLine);
+        if (!isSchemaContain(previousLine, [Display.Line])) {
+            return {action: BackspaceBlockAction.Fallthrough};
+        }
     }
 
     const emptyBlockCursor = removeCurrentEmptyBlock(contentEditable, cursorPosition);
@@ -148,7 +158,12 @@ export function backspaceBlockNew(contentEditable: HTMLElement,
         return {action: BackspaceBlockAction.Cursor, cursorPosition};
     }
 
-    removePrecedingElement(contentEditable, cursorPosition);
+    const isPreviousEmptyLine = isOtherKindEmptyLine(contentEditable, cursorPosition);
+    const isBlockRemoved = removePrecedingElement(contentEditable, cursorPosition);
+    if (isBlockRemoved || isPreviousEmptyLine) {
+        return {action: BackspaceBlockAction.Cursor, cursorPosition};
+    }
+
     return {action: BackspaceBlockAction.Merge};
 }
 
@@ -158,6 +173,17 @@ export function getNormalizedCursorPosition(normalized: CollapsedLeaves) {
     return start && end
         ? getCursorPositionFrom(start.node, start.offset, end.node, end.offset)
         : undefined;
+}
+
+/** Whether `block` is an empty line of another kind than `caretBlock`: Backspace removes one of its brs, not the block after it. */
+function isOtherKindEmptyLine(contentEditable: HTMLElement,
+                              cursorPosition: CursorPosition) {
+    const caretBlock = getRootElement(contentEditable, cursorPosition.endContainer);
+    const block = caretBlock.previousElementSibling as HTMLElement | null;
+
+    return !!block && block.nodeName !== caretBlock.nodeName &&
+        block.hasChildNodes() &&
+        Array.from(block.childNodes).every(child => isSchemaContain(child, [Display.SelfClose]));
 }
 
 /**

@@ -25,26 +25,32 @@ export function ensureEditorContent(contentEditable: HTMLElement,
     return getCursorPositionFrom(br, 0, br, 0);
 }
 
-/** Removes the preceding br or image before the cursor's block, if any. */
-export function removePrecedingElement(contentEditable: HTMLElement, cursorPosition: CursorPosition) {
+/**
+ * Removes the br before the cursor's block, and that block itself once the br leaves it empty.
+ *
+ * @returns Whether the previous block was removed, so its caller knows Backspace ended there rather than merging.
+ */
+export function removePrecedingElement(
+    contentEditable: HTMLElement,
+    cursorPosition: CursorPosition
+) {
     const previous = getLastNode(getPreviousNode(contentEditable, cursorPosition.startContainer));
     if (!previous) {
         return false;
     }
 
-    let isRemoved = false;
+    let isBlockRemoved = false;
     const previousBlock = getRootElement(contentEditable, previous);
     if (previous instanceof HTMLElement && isSchemaContain(previous, [Display.SelfClose])) {
         previous.remove();
-        isRemoved = true;
     }
 
     if (!previousBlock.hasChildNodes()) {
         previousBlock.remove();
-        isRemoved = true;
+        isBlockRemoved = true;
     }
 
-    return isRemoved;
+    return isBlockRemoved;
 }
 
 /** Removes the current block when it holds only self-close content, returning the cursor on the block before it. */
