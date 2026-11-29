@@ -39,6 +39,12 @@ function getStartListWrapper(listWrapper: HTMLElement) {
     return listWrapper as HTMLElement;
 }
 
+/** Whether the item's own line holds text, ignoring nested list wrappers. */
+export function hasOwnLineContent(line: HTMLElement) {
+    return Array.from(line.childNodes).some(node =>
+        !isSchemaContain(node, [Display.ListWrapper]) && !!node.textContent);
+}
+
 export function countListWrapperParents(findTill: HTMLElement, element: HTMLElement) {
     let count = 0;
     let current = element.parentElement;

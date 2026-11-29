@@ -4,15 +4,16 @@ import {Display, isSchemaContain, isSchemaContainNodeName} from "@/core/normaliz
 import {CursorPosition, getCursorPositionFrom} from "@/core/shared/type/cursor-position";
 import {
     charLengthBefore,
-    getBlockElement,
+    getBlockElement, getElement, getPreviousLine,
     hasSelfCloseDescendant,
     imageBlockClass,
-    imageSizeClasses
+    imageSizeClasses, isOnlySelfClose, removeCurrentEmptyBlock, removePrecedingElement, removePreviousImageBlock
 } from "@/core/shared/element-util";
 import {Carrier} from "@/core/carrier/carrier";
 import {Attributes} from "@/core/command/type/command";
 import {applyAttributes} from "@/core/command/util/command-util";
 import {AvailableClasses} from "@/core/shared/available-classes";
+import {mergeItems} from "@/core/list/list";
 
 /** A node and offset in a rebuilt fragment. */
 export interface LeafPosition {
@@ -26,6 +27,17 @@ export interface CollapsedLeaves {
     readonly start: LeafPosition | undefined;
     readonly end: LeafPosition | undefined;
 }
+
+export enum BackspaceBlockAction {
+    Cursor,
+    Merge,
+    Fallthrough,
+}
+
+export type BackspaceBlockResult =
+    | { action: BackspaceBlockAction.Cursor; cursorPosition: CursorPosition }
+    | { action: BackspaceBlockAction.Merge }
+    | { action: BackspaceBlockAction.Fallthrough };
 
 /**
  * Rebuilds a detached fragment into the schema: every leaf is read with the tags that stood
@@ -97,6 +109,55 @@ export function normalizeReplaceBlockNew(contentEditable: Node,
         .map(leaf => removeConsecutiveDuplicates(leaf));
 
     return collapseLeavesNew(leaves, cursorPosition);
+}
+
+/** Merges the list item at the caret into the item before it when Backspace stands at the item's start. */
+export function mergePreviousListItem(contentEditable: HTMLElement, cursorPosition: CursorPosition): CursorPosition | undefined {
+    const lastLine = getElement(contentEditable, cursorPosition.endContainer, [Display.List]);
+    if (!lastLine) {
+        return;
+    }
+
+    const firstLine = getPreviousLine(contentEditable, lastLine);
+    if (firstLine && isSchemaContain(firstLine, [Display.List]) && !isOnlySelfClose(lastLine)) {
+        removePrecedingElement(contentEditable, cursorPosition);
+        return mergeItems(contentEditable, firstLine, lastLine, cursorPosition);
+    }
+}
+
+/**
+ * Handles Backspace at the start of a non-list block: removes an empty block or the image block before it,
+ * otherwise removes the preceding self-close element.
+ *
+ * @returns The resulting cursor when the boundary edit is complete, or `undefined` when the caller should merge
+ * the current block into the previous one.
+ */
+export function backspaceBlockNew(contentEditable: HTMLElement,
+                                  cursorPosition: CursorPosition): BackspaceBlockResult {
+    const lastLine = getElement(contentEditable, cursorPosition.endContainer, [Display.List]);
+    if (lastLine) {
+        return {action: BackspaceBlockAction.Fallthrough};
+    }
+
+    const emptyBlockCursor = removeCurrentEmptyBlock(contentEditable, cursorPosition);
+    if (emptyBlockCursor) {
+        return {action: BackspaceBlockAction.Cursor, cursorPosition: emptyBlockCursor};
+    }
+
+    if (removePreviousImageBlock(contentEditable, cursorPosition)) {
+        return {action: BackspaceBlockAction.Cursor, cursorPosition};
+    }
+
+    removePrecedingElement(contentEditable, cursorPosition);
+    return {action: BackspaceBlockAction.Merge};
+}
+
+export function getNormalizedCursorPosition(normalized: CollapsedLeaves) {
+    const {start, end} = normalized;
+
+    return start && end
+        ? getCursorPositionFrom(start.node, start.offset, end.node, end.offset)
+        : undefined;
 }
 
 /**
@@ -519,7 +580,7 @@ function backspaceCharacterNew(leaves: Leaf[], cursorPosition: CursorPosition) {
                 return getCursorPositionFrom(previousNode, previousOffset, previousNode, previousOffset);
             }
         }
-        
+
         return getCursorPositionFrom(text, offset, text, offset);
     }
 

@@ -1,5 +1,6 @@
-import {isSpecialKey, mergeBlocksNew} from "@/core/keyboard/util/keyboard-util";
+import {isSpecialKey} from "@/core/keyboard/util/keyboard-util";
 import {Command} from "@/core/command/type/command";
+import {Normalizer} from "@/core/normalize/normalize";
 
 export function handleKeyboardEvent(contentEditable: HTMLElement, command: Command) {
     const event = command.event;
@@ -12,5 +13,12 @@ export function handleKeyboardEvent(contentEditable: HTMLElement, command: Comma
     }
 
     event.preventDefault();
-    mergeBlocksNew(contentEditable, command);
+
+    const pressedKey = event.key;
+    const isShiftKey = event.shiftKey;
+
+    if (pressedKey === "Backspace") {
+        return new Normalizer(contentEditable).backspaceEnsureEditorContent();
+    }
+
 }

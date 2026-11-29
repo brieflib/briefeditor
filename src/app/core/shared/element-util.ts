@@ -29,12 +29,22 @@ export function ensureEditorContent(contentEditable: HTMLElement,
 export function removePrecedingElement(contentEditable: HTMLElement, cursorPosition: CursorPosition) {
     const previous = getLastNode(getPreviousNode(contentEditable, cursorPosition.startContainer));
     if (!previous) {
-        return;
+        return false;
     }
 
+    let isRemoved = false;
+    const previousBlock = getRootElement(contentEditable, previous);
     if (previous instanceof HTMLElement && isSchemaContain(previous, [Display.SelfClose])) {
         previous.remove();
+        isRemoved = true;
     }
+
+    if (!previousBlock.hasChildNodes()) {
+        previousBlock.remove();
+        isRemoved = true;
+    }
+
+    return isRemoved;
 }
 
 /** Removes the current block when it holds only self-close content, returning the cursor on the block before it. */
@@ -46,7 +56,7 @@ export function removeCurrentEmptyBlock(contentEditable: HTMLElement,
     }
 
     const previousRoot = currentRoot.previousElementSibling as HTMLElement | null;
-    if (!previousRoot) {
+    if (!previousRoot || isOnlySelfClose(previousRoot)) {
         return;
     }
 

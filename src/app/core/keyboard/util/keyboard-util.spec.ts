@@ -267,7 +267,7 @@ describe("Merge previous element", () => {
         const cursorPosition = testBackspace(wrapper);
         expectHtml(wrapper.innerHTML, `
             <ul>
-                <li>first</li>
+                <li class="start">first</li>
             </ul>
             <p>second</p>
         `);
@@ -293,7 +293,7 @@ describe("Merge previous element", () => {
         const cursorPosition = testBackspace(wrapper);
         expectHtml(wrapper.innerHTML, `
             <ol>
-                <li>first</li>
+                <li class="start">first</li>
             </ol>
             <p>second</p>
         `);
@@ -322,7 +322,7 @@ describe("Merge previous element", () => {
         const cursorPosition = testBackspace(wrapper);
         expectHtml(wrapper.innerHTML, `
             <ol>
-                <li>first
+                <li class="start">first
                     <ul>
                         <li>second</li>
                     </ul>
@@ -353,7 +353,7 @@ describe("Merge previous element", () => {
         const cursorPosition = testBackspace(wrapper);
         expectHtml(wrapper.innerHTML, `
             <ul>
-                <li>first
+                <li class="start">first
                     <ul>
                         <li>second</li>
                     </ul>
@@ -386,7 +386,7 @@ describe("Merge previous element", () => {
         expectHtml(wrapper.innerHTML, `
             <h1>first</h1>
             <ol>
-                <li>second
+                <li class="start">second
                     <ol>
                         <li>third</li>
                     </ol>
@@ -423,7 +423,7 @@ describe("Merge previous element", () => {
         expectHtml(wrapper.innerHTML, `
             <h1>first</h1>
             <ol>
-                <li class="start">second
+                <li class="end">second
                     <ol>
                         <li>third</li>
                     </ol>

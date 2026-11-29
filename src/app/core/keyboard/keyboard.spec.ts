@@ -1356,29 +1356,24 @@ describe("Backspace", () => {
             <h1 class="start">first</h1>
             <p>second</p>
         `);
-
         let first = getFirstChild(wrapper, ".start");
         selectRange(first, "".length, first, "first".length);
-        let cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        let cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
+
         expectHtml(wrapper.innerHTML, `
             <p>zero</p><h1 class="start"><br></h1><p>second</p>
         `);
-
-        let cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const br = getFirstChild(wrapper, ".start");
         expectCursor(cursorPosition, br, "".length);
 
         selectRange(br, "".length, br, "".length);
-        cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
+
         expectHtml(wrapper.innerHTML, `
             <p>zero</p><p>second</p>
         `);
-
-        cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         first = getFirstChild(wrapper, "p");
         expectCursor(cursorPosition, first, "zero".length);
     });
@@ -1391,26 +1386,22 @@ describe("Backspace", () => {
 
         const zero = getFirstChild(wrapper, ".start");
         selectRange(zero, "".length, zero, "zero".length);
-        let cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        let cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <h1 class="start"><br></h1><p>first</p>
         `);
 
-        let cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const br = getFirstChild(wrapper, ".start");
         expectCursor(cursorPosition, br, 0);
 
         selectRange(br, 0, br, 0);
-        cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <p>first</p>
         `);
 
-        cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const first = getFirstChild(wrapper, "p");
         expectCursor(cursorPosition, first, "".length);
     });
@@ -1423,15 +1414,13 @@ describe("Backspace", () => {
 
         const br = querySelector(wrapper, ".start").querySelectorAll("br")[2] as HTMLElement;
         selectRange(br, "".length, br, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <h1 class="start"><br><br></h1>
             <p>first</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const remainingBr = getLastChild(wrapper, ".start");
         expectCursor(cursorPosition, remainingBr, "".length);
     });
@@ -1442,12 +1431,10 @@ describe("Backspace", () => {
         const zero = getFirstChild(wrapper, ".start");
         const first = getFirstChild(wrapper, ".end");
         selectRange(zero, "zero".length, first, "first".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `<ul><li class="start">zero</li><li>second</li></ul>`);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const joinedZero = getFirstChild(wrapper, "li");
         expectCursor(cursorPosition, joinedZero, "zero".length);
     });
@@ -1459,12 +1446,10 @@ describe("Backspace", () => {
 
         const first = getFirstChild(wrapper, ".start");
         selectRange(first, "".length, first, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `<ul><li>zero</li><li class="start">first</li></ul><p>second</p>`);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const joinedFirst = getFirstChild(wrapper, "li + li");
         expectCursor(cursorPosition, joinedFirst, "".length);
     });
@@ -1476,14 +1461,12 @@ describe("Backspace", () => {
 
         const zero = getFirstChild(wrapper, ".start");
         selectRange(zero, "ze".length, zero, "ze".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <p class="start">zro</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zro = getFirstChild(wrapper, ".start");
         expectCursor(cursorPosition, zro, "z".length);
     });
@@ -1495,14 +1478,12 @@ describe("Backspace", () => {
 
         const second = getLastChild(wrapper, ".start");
         selectRange(second, "".length, second, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <p class="start">zero<strong>firs</strong>second</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const firs = getFirstChild(wrapper, "strong");
         expectCursor(cursorPosition, firs, "firs".length);
     });
@@ -1514,14 +1495,12 @@ describe("Backspace", () => {
 
         const f = getFirstChild(wrapper, ".start");
         selectRange(f, "f".length, f, "f".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <p>zerosecond</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zeroSecond = getFirstChild(wrapper, "p");
         expectCursor(cursorPosition, zeroSecond, "zero".length);
     });
@@ -1533,14 +1512,12 @@ describe("Backspace", () => {
 
         const z = getFirstChild(wrapper, ".start");
         selectRange(z, "z".length, z, "z".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <p class="start"><br></p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const br = getFirstChild(wrapper, ".start");
         expectCursor(cursorPosition, br, "".length);
     });
@@ -1552,14 +1529,12 @@ describe("Backspace", () => {
 
         const first = getLastChild(wrapper, ".start");
         selectRange(first, "".length, first, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <p class="start">zerofirst</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zeroFirst = getFirstChild(wrapper, ".start");
         expectCursor(cursorPosition, zeroFirst, "zero".length);
     });
@@ -1579,9 +1554,8 @@ describe("Backspace", () => {
 
         const second = getFirstChild(wrapper, ".start");
         selectRange(second, "".length, second, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <ol>
                 <li>zero
@@ -1593,7 +1567,6 @@ describe("Backspace", () => {
             </ol>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const mergedSecond = getFirstChild(wrapper, "ol li ol li:last-child");
         expectCursor(cursorPosition, mergedSecond, "".length);
     });
@@ -1613,9 +1586,8 @@ describe("Backspace", () => {
 
         const second = getFirstChild(wrapper, ".start");
         selectRange(second, "".length, second, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <ol>
                 <li>zero
@@ -1627,7 +1599,6 @@ describe("Backspace", () => {
             </ol>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const mergedSecond = getLastChild(wrapper, "ol li ol li:last-child");
         expectCursor(cursorPosition, mergedSecond, "".length);
     });
@@ -1649,9 +1620,8 @@ describe("Backspace", () => {
 
         const second = getFirstChild(wrapper, ".start");
         selectRange(second, "".length, second, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <ol>
                 <li>zero
@@ -1663,7 +1633,6 @@ describe("Backspace", () => {
             </ol>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const mergedSecond = getFirstChild(wrapper, "ol li ol li:last-child");
         expectCursor(cursorPosition, mergedSecond, "".length);
     });
@@ -1683,9 +1652,8 @@ describe("Backspace", () => {
 
         const first = getFirstChild(wrapper, ".start");
         selectRange(first, "".length, first, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <ol>
                 <li>zero
@@ -1695,7 +1663,6 @@ describe("Backspace", () => {
             </ol>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const nestedFirst = getFirstChild(wrapper, "ol ol li");
         expectCursor(cursorPosition, nestedFirst, "".length);
     });
@@ -1714,9 +1681,8 @@ describe("Backspace", () => {
 
         const first = getFirstChild(wrapper, ".start");
         selectRange(first, "".length, first, "first".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <ol>
                 <li>zero</li>
@@ -1728,7 +1694,6 @@ describe("Backspace", () => {
             </ol>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const br = getFirstChild(wrapper, ".start");
         expectCursor(cursorPosition, br, "".length);
     });
@@ -1747,16 +1712,14 @@ describe("Backspace", () => {
 
         const li = querySelector(wrapper, ".start");
         selectRange(li, "".length, li, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <ul>
                 <li>zero</li>
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zero = getFirstChild(wrapper, "li");
         expectCursor(cursorPosition, zero, "zero".length);
     });
@@ -1774,16 +1737,14 @@ describe("Backspace", () => {
 
         const br = getFirstChild(wrapper, ".start");
         selectRange(br, "".length, br, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <ul>
                 <li>zero</li>
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zero = getFirstChild(wrapper, "li");
         expectCursor(cursorPosition, zero, "zero".length);
     });
@@ -1805,9 +1766,8 @@ describe("Backspace", () => {
 
         const li = querySelector(wrapper, ".start");
         selectRange(li, "".length, li, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <ul>
                 <li>zero
@@ -1818,7 +1778,6 @@ describe("Backspace", () => {
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zero = getFirstChild(wrapper, "li");
         expectCursor(cursorPosition, zero, "zero".length);
     });
@@ -1837,9 +1796,8 @@ describe("Backspace", () => {
 
         const li = querySelector(wrapper, ".start");
         selectRange(li, "".length, li, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <ul>
                 <li>zero
@@ -1850,7 +1808,6 @@ describe("Backspace", () => {
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zero = getFirstChild(wrapper, "li");
         expectCursor(cursorPosition, zero, "zero".length);
     });
@@ -1865,16 +1822,14 @@ describe("Backspace", () => {
 
         const li = querySelector(wrapper, ".start");
         selectRange(li, "".length, li, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <ul>
                 <li>zero</li>
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zero = getFirstChild(wrapper, "li");
         expectCursor(cursorPosition, zero, "zero".length);
     });
@@ -1893,9 +1848,8 @@ describe("Backspace", () => {
 
         const li = querySelector(wrapper, ".start");
         selectRange(li, 0, li, 0);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <ol>
                 <li>zero
@@ -1906,7 +1860,6 @@ describe("Backspace", () => {
             </ol>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zero = getFirstChild(wrapper, "li");
         expectCursor(cursorPosition, zero, "zero".length);
     });
@@ -1927,9 +1880,8 @@ describe("Backspace", () => {
 
         const li = querySelector(wrapper, ".start");
         selectRange(li, 1, li, 1);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <ol>
                 <li>zero
@@ -1940,7 +1892,6 @@ describe("Backspace", () => {
             </ol>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zero = getFirstChild(wrapper, "li");
         expectCursor(cursorPosition, zero, "zero".length);
     });
@@ -1959,9 +1910,8 @@ describe("Backspace", () => {
 
         const li = querySelector(wrapper, ".start");
         selectRange(li, 2, li, 2);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <ol>
                 <li>zero</li>
@@ -1973,7 +1923,6 @@ describe("Backspace", () => {
             </ol>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const br = getFirstChild(wrapper, "li:nth-child(2)");
         expectCursor(cursorPosition, br, "".length);
     });
@@ -1992,9 +1941,8 @@ describe("Backspace", () => {
 
         const li = querySelector(wrapper, ".start");
         selectRange(li, 3, li, 3);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <ol>
                 <li>zero</li>
@@ -2006,7 +1954,6 @@ describe("Backspace", () => {
             </ol>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const brs = querySelector(wrapper, "li:nth-child(2)").querySelectorAll("br");
         const lastBr = brs[1] as Node;
         expectCursor(cursorPosition, lastBr, "".length);
@@ -2022,14 +1969,12 @@ describe("Backspace", () => {
 
         const li = querySelector(wrapper, ".start");
         selectRange(li, "".length, li, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <p>zero</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zero = getFirstChild(wrapper, "p");
         expectCursor(cursorPosition, zero, "zero".length);
     });
@@ -2044,14 +1989,12 @@ describe("Backspace", () => {
 
         const li = querySelector(wrapper, ".start");
         selectRange(li, "".length, li, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <p>zero</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zero = getFirstChild(wrapper, "p");
         expectCursor(cursorPosition, zero, "".length);
     });
@@ -2066,12 +2009,10 @@ describe("Backspace", () => {
 
         const li = querySelector(wrapper, ".start");
         selectRange(li, "".length, li, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, ``);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, wrapper, "".length);
     });
 
@@ -2082,14 +2023,12 @@ describe("Backspace", () => {
 
         const zeroFirst = getFirstChild(wrapper, ".start");
         selectRange(zeroFirst, "ze".length, zeroFirst, "zerofi".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <p class="start">zerst</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zerst = getFirstChild(wrapper, ".start");
         expectCursor(cursorPosition, zerst, "ze".length);
     });
@@ -2101,14 +2040,12 @@ describe("Backspace", () => {
 
         const zero = getFirstChild(wrapper, ".start");
         selectRange(zero, "zero👍".length, zero, "zero👍".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <p class="start">zero</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zeroWithoutEmoji = getFirstChild(wrapper, ".start");
         expectCursor(cursorPosition, zeroWithoutEmoji, "zero".length);
     });
@@ -2118,12 +2055,10 @@ describe("Backspace", () => {
 
         const first = getFirstChild(wrapper, ".start");
         selectRange(first, "".length, first, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `<ul><li>zero</li><li class="start">first</li></ul>`);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const joinedFirst = getFirstChild(wrapper, "li + li");
         expectCursor(cursorPosition, joinedFirst, "".length);
     });
@@ -2133,12 +2068,10 @@ describe("Backspace", () => {
 
         const first = getFirstChild(wrapper, ".start");
         selectRange(first, "".length, first, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `<ul><li>zerofirst</li><li>second</li></ul>`);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zeroFirst = getFirstChild(wrapper, "li");
         expectCursor(cursorPosition, zeroFirst, "zero".length);
     });
@@ -2148,12 +2081,10 @@ describe("Backspace", () => {
 
         const first = getFirstChild(wrapper, ".start");
         selectRange(first, "".length, first, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `<ul><li>zero</li><li class="start">first</li></ul>`);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const joinedFirst = getFirstChild(wrapper, "li + li");
         expectCursor(cursorPosition, joinedFirst, "".length);
     });
@@ -2163,12 +2094,10 @@ describe("Backspace", () => {
 
         const first = getFirstChild(wrapper, ".start");
         selectRange(first, "".length, first, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `<ul><li><br></li><li class="start">first</li></ul>`);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const joinedFirst = getFirstChild(wrapper, "li + li");
         expectCursor(cursorPosition, joinedFirst, "".length);
     });
@@ -2188,12 +2117,10 @@ describe("Backspace", () => {
         const zero = getFirstChild(wrapper, ".start");
         const end = getFirstChild(wrapper, ".end");
         selectRange(zero, "".length, end, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `<h3 class="start"><br></h3>`);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const br = getFirstChild(wrapper, "h3");
         expectCursor(cursorPosition, br, "".length);
     });
@@ -2213,12 +2140,10 @@ describe("Backspace", () => {
         const zero = getFirstChild(wrapper, ".start");
         const end = querySelector(wrapper, ".end");
         selectRange(zero, "".length, end, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `<h3 class="start"><br></h3>`);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const br = getFirstChild(wrapper, "h3");
         expectCursor(cursorPosition, br, "".length);
     });
@@ -2228,12 +2153,10 @@ describe("Backspace", () => {
 
         const first = getFirstChild(wrapper, ".start");
         selectRange(first, "".length, first, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `<p>zero</p><p class="start">first</p>`);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const lastFirst = getLastChild(wrapper, "p:last-child");
         expectCursor(cursorPosition, lastFirst, "".length);
     });
@@ -2243,12 +2166,10 @@ describe("Backspace", () => {
 
         const first = getFirstChild(wrapper, ".start");
         selectRange(first, "".length, first, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `<p>zero</p><ul><li class="start">first</li><li>second</li></ul>`);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const itemFirst = getFirstChild(wrapper, "li");
         expectCursor(cursorPosition, itemFirst, "".length);
     });
@@ -2262,15 +2183,13 @@ describe("Backspace", () => {
 
         const first = getFirstChild(wrapper, ".start");
         selectRange(first, "".length, first, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
 
-        handleKeyboardEvent(wrapper, keydown("Backspace"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <p><br></p>
             <p>zerofirst</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zeroFirst = getFirstChild(wrapper, "p + p");
         expectCursor(cursorPosition, zeroFirst, "zero".length);
     });

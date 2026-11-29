@@ -5,7 +5,7 @@ import {
     getFirstListWrapper,
     getListsOrderNumbers,
     getNextListWrapper,
-    getPreviousListWrapper,
+    getPreviousListWrapper, hasOwnLineContent,
     isListEmpty
 } from "@/core/list/util/list-util";
 import {getBlockElement, getFirstText, getRootElement, imageSelector} from "@/core/shared/element-util";
@@ -221,7 +221,7 @@ export function mergeItems(contentEditable: HTMLElement,
     const lastBlock = getBlockElement(contentEditable, lastLine);
 
     const isSameRun = isInSameListWrapper(firstBlock, lastBlock);
-    if (isSameRun) {
+    if (isSameRun && hasOwnLineContent(firstLine)) {
         firstLine.append(...Array.from(lastLine.childNodes).filter(node => !isSchemaContain(node, [Display.ListWrapper])));
     }
 

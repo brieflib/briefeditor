@@ -1,11 +1,14 @@
 import {
-    CollapsedLeaves,
+    BackspaceBlockAction,
+    backspaceBlockNew,
     collapseLeaves,
     extractFirstLevel,
     filterLeafParents,
     getInvolvedCursorPosition,
     getLeafNodes,
-    maybeInsertCarrier, normalizeBackspaceNew,
+    getNormalizedCursorPosition,
+    maybeInsertCarrier, mergePreviousListItem,
+    normalizeBackspaceNew,
     normalizeBreakNew,
     normalizeMergeNew,
     normalizeNew,
@@ -21,8 +24,11 @@ import {
     ensureEditorContent,
     getElement,
     getPreviousLine,
-    getRootElement, isImageBlock,
-    isOnlySelfClose, removeCurrentEmptyBlock, removePrecedingElement, removePreviousImageBlock
+    getRootElement,
+    isOnlySelfClose,
+    removeCurrentEmptyBlock,
+    removePrecedingElement,
+    removePreviousImageBlock
 } from "@/core/shared/element-util";
 import {getCursorAnchor, resolveCursorAnchor} from "@/core/cursor/util/cursor-util";
 import {
@@ -30,11 +36,11 @@ import {
     deleteContents,
     extractContents,
     getCursorPosition,
-    getCursorPositionFrom,
     getSelectedTexts,
     insertNode,
     isCollapsed,
-    isCursorPositionEqual, whenCursorSpansElements,
+    isCursorPositionEqual,
+    whenCursorSpansElements,
     wrapCursorPosition,
     wrapWithNeighbours
 } from "@/core/shared/type/cursor-position";
@@ -44,7 +50,7 @@ import {Attributes} from "@/core/command/type/command";
 import {Carrier} from "@/core/carrier/carrier";
 import {Display, isSchemaContain} from "@/core/normalize/type/schema";
 import {isAtLineStart, isCursorAtStartOfBlock} from "@/core/cursor/cursor";
-import {isInSameListWrapper, mergeItems} from "@/core/list/list";
+import {mergeItems} from "@/core/list/list";
 
 export class Normalizer {
     private readonly contentEditable: HTMLElement;
@@ -150,13 +156,21 @@ export class Normalizer {
         if (isBoundaryBackspace && lastRoot.previousElementSibling) {
             firstRoot = lastRoot.previousElementSibling as HTMLElement;
         }
+
+        const firstBlock = getElement(this.contentEditable, firstRoot, [Display.FirstLevel, Display.List]);
+        const lastBlock = getElement(this.contentEditable, cursorPosition.endContainer,
+            [Display.FirstLevel, Display.List]);
+        if (!firstBlock || !lastBlock) {
+            return cursorPosition;
+        }
+
         const wrappedCursorPosition = wrapWithNeighbours(firstRoot, lastRoot);
         if (!wrappedCursorPosition) {
             return cursorPosition;
         }
 
         const fragment = extractContents(wrappedCursorPosition);
-        const normalized = normalizeMergeNew(this.contentEditable, fragment, firstRoot, lastRoot, cursorPosition);
+        const normalized = normalizeMergeNew(this.contentEditable, fragment, firstBlock, lastBlock, cursorPosition);
         insertNode(wrappedCursorPosition, normalized.node);
 
         return getNormalizedCursorPosition(normalized);
@@ -189,14 +203,19 @@ export class Normalizer {
         cursorPosition = whenCursorSpansElements(this.contentEditable, cursorPosition);
 
         if (isCollapsed(cursorPosition) && isAtLineStart(this.contentEditable, cursorPosition.startContainer, cursorPosition.startOffset)) {
-            const listCursor = this.mergePreviousListItem(this.contentEditable, cursorPosition);
+            const listCursor = mergePreviousListItem(this.contentEditable, cursorPosition);
             if (listCursor) {
                 return listCursor;
             }
 
-            const blockCursor = this.backspaceBlock(cursorPosition);
-            if (blockCursor) {
-                return blockCursor;
+            const blockResult = backspaceBlockNew(this.contentEditable, cursorPosition);
+            switch (blockResult.action) {
+                case BackspaceBlockAction.Cursor:
+                    return blockResult.cursorPosition;
+                case BackspaceBlockAction.Merge:
+                    return this.mergeBlocks(cursorPosition);
+                case BackspaceBlockAction.Fallthrough:
+                    break;
             }
         }
 
@@ -216,21 +235,6 @@ export class Normalizer {
         insertNode(involved, normalized.node);
 
         return getNormalizedCursorPosition(normalized);
-    }
-
-    /** Merges the list item at the caret into the item before it when Backspace stands at the item's start. */
-    private mergePreviousListItem(contentEditable: HTMLElement,
-                                  cursorPosition: CursorPosition): CursorPosition | undefined {
-        const lastLine = getElement(contentEditable, cursorPosition.endContainer, [Display.List]);
-        if (!lastLine) {
-            return;
-        }
-
-        const firstLine = getPreviousLine(contentEditable, lastLine);
-        if (firstLine && isSchemaContain(firstLine, [Display.List]) && !isOnlySelfClose(lastLine)) {
-            removePrecedingElement(contentEditable, cursorPosition);
-            return mergeItems(contentEditable, firstLine, lastLine, cursorPosition);
-        }
     }
 
     /**
@@ -255,14 +259,6 @@ export class Normalizer {
         removePrecedingElement(this.contentEditable, cursorPosition);
         return this.mergeBlocks(cursorPosition);
     }
-}
-
-function getNormalizedCursorPosition(normalized: CollapsedLeaves) {
-    const {start, end} = normalized;
-
-    return start && end
-        ? getCursorPositionFrom(start.node, start.offset, end.node, end.offset)
-        : undefined;
 }
 
 export function normalize(contentEditable: HTMLElement, ...cursorPosition: CursorPosition[]) {

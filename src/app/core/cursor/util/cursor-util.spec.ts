@@ -515,8 +515,8 @@ describe("Cursor anchor after a Backspace", () => {
 
         const cursorPosition = testBackspace(wrapper);
 
-        expectHtml(wrapper.innerHTML, `<ul><li class="start">zero</li></ul>`);
-        zero = getFirstChild(wrapper, ".start");
+        expectHtml(wrapper.innerHTML, `<ul><li class="end">zero</li></ul>`);
+        zero = getFirstChild(wrapper, ".end");
         expectCursor(cursorPosition, zero, "".length);
     });
 
