@@ -1,14 +1,14 @@
 import {getFirstSelectedBlock, getFirstSelectedRoot, getSelectedBlock} from "@/core/selection/selection";
 import {Display, isSchemaContain} from "@/core/normalize/type/schema";
 import {
-    appendBeforeAndDelete,
-    getFirstListWrapper,
+    appendBeforeAndDelete, countListWrapperParents,
+    getFirstListWrapper, getLastOwnText,
     getListsOrderNumbers,
     getNextListWrapper,
     getPreviousListWrapper, hasOwnLineContent,
     isListEmpty
 } from "@/core/list/util/list-util";
-import {getBlockElement, getFirstText, getRootElement, imageSelector} from "@/core/shared/element-util";
+import {getBlockElement, getElement, getFirstText, getRootElement, imageSelector} from "@/core/shared/element-util";
 import {newLine} from "@/core/keyboard/util/keyboard-util";
 import {isCursorAtEndOfBlock, isCursorAtStartOfBlock} from "@/core/cursor/cursor";
 import {
@@ -221,8 +221,8 @@ export function mergeItems(contentEditable: HTMLElement,
     const lastBlock = getBlockElement(contentEditable, lastLine);
 
     const isSameRun = isInSameListWrapper(firstBlock, lastBlock);
-    if (isSameRun && hasOwnLineContent(firstLine)) {
-        firstLine.append(...Array.from(lastLine.childNodes).filter(node => !isSchemaContain(node, [Display.ListWrapper])));
+    if (isSameRun) {
+        cursorPosition = mergeLineIntoPrevious(contentEditable, firstLine, lastLine, cursorPosition);
     }
 
     const firstLists = parseList(firstBlock);
@@ -236,6 +236,40 @@ export function mergeItems(contentEditable: HTMLElement,
     const listWrappers = convertList(normalized);
     appendBeforeAndDelete(lastBlock, listWrappers);
     return new Normalizer(contentEditable).normalize(cursorPosition);
+}
+
+/**
+ * Merges the own line of `lastLine` into `firstLine` and returns the cursor the merge leaves. An empty
+ * `lastLine` contributes no line; one of its brs may stay as its placeholder.
+ */
+function mergeLineIntoPrevious(contentEditable: HTMLElement,
+                               firstLine: HTMLElement,
+                               lastLine: HTMLElement,
+                               cursorPosition: CursorPosition): CursorPosition {
+    const ownNodes = Array.from(lastLine.childNodes)
+        .filter(node => !isSchemaContain(node, [Display.ListWrapper]));
+
+    if (isListEmpty(lastLine)) {
+        const selfCloseNodes = ownNodes.filter(node => isSchemaContain(node, [Display.SelfClose]));
+        selfCloseNodes[0]?.remove();
+
+        const remainingBr = selfCloseNodes[1];
+        if (remainingBr) {
+            return getCursorPositionFrom(remainingBr, 0, remainingBr, 0);
+        }
+
+        const lastText = getLastOwnText(firstLine);
+        const offset = lastText.textContent?.length ?? 0;
+        return getCursorPositionFrom(lastText, offset, lastText, offset);
+    }
+
+    const isDeeperLine = countListWrapperParents(contentEditable, firstLine) >
+        countListWrapperParents(contentEditable, lastLine);
+    if (hasOwnLineContent(firstLine) || isDeeperLine) {
+        firstLine.append(...ownNodes);
+    }
+
+    return cursorPosition;
 }
 
 /** Whether `last` is one of the list wrappers in the run that `first` belongs to. */

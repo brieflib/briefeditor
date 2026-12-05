@@ -6,13 +6,13 @@ import {
     getCursorPositionFrom
 } from "@/core/shared/type/cursor-position";
 import {isCursorAtEndOfBlock, isCursorAtStartOfBlock} from "@/core/cursor/cursor";
-import {getFirstListWrapper} from "@/core/list/util/list-util";
+import {getDirectChildren, getFirstListWrapper} from "@/core/list/util/list-util";
 import {newLine} from "@/core/keyboard/util/keyboard-util";
 import {readSplitPoint} from "@/core/list/list";
 
 /** Restores the editor's empty paragraph when an edit removed every block. */
 export function ensureEditorContent(contentEditable: HTMLElement,
-                             cursorPosition: CursorPosition | undefined): CursorPosition | undefined {
+                                    cursorPosition: CursorPosition | undefined): CursorPosition | undefined {
     if (contentEditable.firstElementChild) {
         return cursorPosition;
     }
@@ -53,9 +53,17 @@ export function removePrecedingElement(
     return isBlockRemoved;
 }
 
+/** Whether `parent` holds `child` as its only content, whitespace-only text aside. */
+export function containsOnly(parent: Node, child: Node): boolean {
+    const content = Array.from(parent.childNodes)
+        .filter(node => !(node instanceof Text && !node.data.trim()));
+
+    return content.length === 1 && content[0] === child;
+}
+
 /** Removes the current block when it holds only self-close content, returning the cursor on the block before it. */
 export function removeCurrentEmptyBlock(contentEditable: HTMLElement,
-                                 cursorPosition: CursorPosition): CursorPosition | undefined {
+                                        cursorPosition: CursorPosition): CursorPosition | undefined {
     const currentRoot = getRootElement(contentEditable, cursorPosition.endContainer);
     if (!isOnlySelfClose(currentRoot)) {
         return;
@@ -195,7 +203,7 @@ export function getNextNodeNew(findTill: Node, node: Node) {
 }
 
 export function getPreviousNotBlankLeaf(findTill: HTMLElement, node: Node | null) {
-    while(node) {
+    while (node) {
         node = getLastNode(getPreviousNodeNew(findTill, node));
 
         if (node instanceof Text && node.data) {
@@ -337,7 +345,7 @@ export function getFirstTextNew(node: Node | null) {
 }
 
 export function getFirstChild(node: Node | undefined | null) {
-    while (node && node.firstChild ) {
+    while (node && node.firstChild) {
         node = node.firstChild;
     }
 
@@ -381,6 +389,25 @@ export function hasSelfCloseDescendant(node: Node): boolean {
         }
     }
     return false;
+}
+
+/** Whether `line` holds exactly one self-close tag and no text, such as the lone br of an empty line. */
+export function hasLoneSelfClose(line: Node) {
+    let selfCloseCount = 0;
+    const walker = document.createTreeWalker(line);
+
+    let current: Node | null = walker.currentNode;
+    while (current) {
+        if (isSchemaContain(current, [Display.SelfClose])) {
+            selfCloseCount++;
+        } else if (current instanceof Text && current.data) {
+            return false;
+        }
+
+        current = walker.nextNode();
+    }
+
+    return selfCloseCount === 1;
 }
 
 export function cleanElementWhitespace(element: HTMLElement) {
@@ -627,4 +654,20 @@ export function isOnlySelfClose(node: Node) {
     }
 
     return hasSelfClose;
+}
+
+/**
+ * Adds a placeholder br for `block`'s now-empty line, before any nested list wrapper -
+ * appending it after everything would put it below the nested list instead.
+ */
+export function addPlaceholder(block: HTMLElement) {
+    const br = document.createElement("br");
+    const nestedListWrapper = getDirectChildren(block, [Display.ListWrapper])[0];
+    if (nestedListWrapper) {
+        nestedListWrapper.before(br);
+    } else {
+        block.appendChild(br);
+    }
+
+    return br;
 }

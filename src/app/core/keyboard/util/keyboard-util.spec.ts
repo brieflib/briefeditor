@@ -3,7 +3,7 @@ import {
     expectCursor,
     expectHtml,
     getFirstChild,
-    getLastChild,
+    getLastChild, getText,
     keydown,
     querySelector,
     selectRange, testBackspace
@@ -195,6 +195,37 @@ describe("Merge previous element", () => {
         `);
 
         expectCursor(cursorPosition, getLastChild(wrapper, "li"), 0);
+    });
+
+    test("When cursor is at the start of nested list should merge li with li and keep last list", () => {
+        const wrapper = createWrapper(`
+            <ul>
+                <li>first<em>second</em>
+                    <ul>
+                        <li class="start">third</li>
+                    </ul>
+                    <ol>
+                        <li><br></li>
+                    </ol> 
+                </li>
+            </ul>
+        `);
+
+        const third = getFirstChild(wrapper, ".start");
+        selectRange(third, "".length, third, "".length);
+
+        const cursorPosition = testBackspace(wrapper);
+        expectHtml(wrapper.innerHTML, `
+            <ul>
+                <li>first<em>second</em>third
+                    <ol>
+                        <li><br></li>
+                    </ol>
+                </li>
+            </ul>
+        `);
+
+        expectCursor(cursorPosition, third, 0);
     });
 
     test("When cursor is at the start of the list containing nested list, merge li with li", () => {

@@ -5,8 +5,9 @@ import {CursorPosition, getCursorPositionFrom} from "@/core/shared/type/cursor-p
 import {
     charLengthBefore,
     getBlockElement,
-    getElement,
-    getPreviousLine, getRootElement,
+    getElement, getLastNode,
+    getPreviousLine, getPreviousNotBlankLeaf,
+    getRootElement, hasLoneSelfClose,
     hasSelfCloseDescendant,
     imageBlockClass,
     imageSizeClasses,
@@ -124,7 +125,12 @@ export function mergePreviousListItem(contentEditable: HTMLElement, cursorPositi
         return;
     }
 
-    const firstLine = getPreviousLine(contentEditable, lastLine);
+    const previousLeaf = getPreviousNotBlankLeaf(contentEditable, cursorPosition.startContainer);
+    if (!previousLeaf) {
+        return;
+    }
+
+    const firstLine = getElement(contentEditable, previousLeaf as Node, [Display.List, Display.FirstLevel]);
     if (firstLine && isSchemaContain(firstLine, [Display.List]) && !isOnlySelfClose(lastLine)) {
         removePrecedingElement(contentEditable, cursorPosition);
         return mergeItems(contentEditable, firstLine, lastLine, cursorPosition);
@@ -132,19 +138,43 @@ export function mergePreviousListItem(contentEditable: HTMLElement, cursorPositi
 }
 
 /**
- * Handles Backspace at the start of a non-list block: removes an empty block or the image block before it,
- * otherwise removes the preceding self-close element.
+ * The block Backspace merges into. For a boundary Backspace into a list, this is the list's deepest last line;
+ * otherwise it is the root block itself.
+ */
+export function getMergeTarget(contentEditable: HTMLElement,
+                               firstRoot: HTMLElement,
+                               isBoundaryBackspace: boolean): HTMLElement | null {
+    const firstBlock = getElement(contentEditable, firstRoot, [Display.FirstLevel, Display.List]);
+    if (!isBoundaryBackspace || !isSchemaContain(firstRoot, [Display.ListWrapper])) {
+        return firstBlock;
+    }
+
+    const lastNode = getLastNode(firstRoot);
+    if (!lastNode) {
+        return firstBlock;
+    }
+
+    const lastLine = getElement(contentEditable, lastNode, [Display.FirstLevel, Display.List]);
+    if (lastLine) {
+        return lastLine;
+    }
+
+    return firstBlock;
+}
+
+/**
+ * Handles Backspace at the start of a line: a list item merges into the text line above it, while a non-list
+ * block removes an empty block or the image block before it, otherwise removes the preceding self-close element.
  *
  * @returns The resulting cursor when the boundary edit is complete, or `undefined` when the caller should merge
  * the current block into the previous one.
  */
 export function backspaceBlockNew(contentEditable: HTMLElement,
                                   cursorPosition: CursorPosition): BackspaceBlockResult {
-    const lastLine = getElement(contentEditable, cursorPosition.endContainer, [Display.List]);
-    if (lastLine) {
-        // A list item merges into the text line above it; other list cases belong to the list handlers.
-        const previousLine = getPreviousLine(contentEditable, lastLine);
-        if (!isSchemaContain(previousLine, [Display.Line])) {
+    const lastLine = getElement(contentEditable, cursorPosition.endContainer, [Display.List, Display.FirstLevel]);
+    if (lastLine && hasLoneSelfClose(lastLine)) {
+        const root = getRootElement(contentEditable, cursorPosition.endContainer);
+        if (isSchemaContain(lastLine, [Display.List]) || !root.previousElementSibling) {
             return {action: BackspaceBlockAction.Fallthrough};
         }
     }
@@ -215,8 +245,8 @@ export function normalizeMergeNew(contentEditable: HTMLElement,
 }
 
 /**
- * Adds a placeholder br when no rebuilt leaf holds content; otherwise collapses the leaves with the existing
- * cursor position.
+ * Adds a placeholder br when no rebuilt leaf holds content; otherwise collapses the leaves with the cursor
+ * mapped through them.
  */
 function addPlaceholderIfEmpty(leaves: Leaf[], cursorPosition: CursorPosition): CollapsedLeaves {
     const leaf = leaves.at(0);
@@ -226,7 +256,31 @@ function addPlaceholderIfEmpty(leaves: Leaf[], cursorPosition: CursorPosition): 
         return collapseLeavesNew(leaves, getCursorPositionFrom(br, 0, br, 0));
     }
 
-    return collapseLeavesNew(leaves, cursorPosition);
+    return collapseLeavesNew(leaves, getCursorPositionFromLeaves(leaves, cursorPosition));
+}
+
+/**
+ * Returns `cursorPosition` when both endpoints still stand in `leaves`; when the edit removed or shortened one of
+ * them, the caret collapses onto the other.
+ */
+function getCursorPositionFromLeaves(leaves: Leaf[], cursorPosition: CursorPosition): CursorPosition {
+    const hasStart = isLeafEndpoint(leaves, cursorPosition.startContainer, cursorPosition.startOffset);
+    const hasEnd = isLeafEndpoint(leaves, cursorPosition.endContainer, cursorPosition.endOffset);
+    if (hasStart === hasEnd) {
+        return cursorPosition;
+    }
+
+    const container = hasStart ? cursorPosition.startContainer : cursorPosition.endContainer;
+    const offset = hasStart ? cursorPosition.startOffset : cursorPosition.endOffset;
+
+    return getCursorPositionFrom(container, offset, container, offset);
+}
+
+/** Whether `leaves` holds `container`, with `offset` still standing inside its text when it is a text node. */
+function isLeafEndpoint(leaves: Leaf[], container: Node, offset: number) {
+    const leaf = leaves.find(item => item.getNode() === container);
+
+    return !!leaf && (!(container instanceof Text) || offset <= container.data.length);
 }
 
 /**
@@ -642,12 +696,17 @@ function backspaceSelfCloseNew(leaves: Leaf[], cursorPosition: CursorPosition) {
     }
 
     // The caret is not on a br, so there is no current br to remove.
-    if (!isSchemaContain(node, [Display.SelfClose]) || !previousNode) {
+    if (!isSchemaContain(node, [Display.SelfClose])) {
         return cursorPosition;
     }
 
-    // The caret br opens its line: remove it and step back to the line above.
+    // The caret br opens its line: remove it and step back to the line above, or on to the next leaf
     leaves.splice(leafIndex, 1);
+    const nextNode = leaves[leafIndex]?.getNode();
+    if (!previousNode) {
+        return nextNode ? getCursorPositionFrom(nextNode, 0, nextNode, 0) : cursorPosition;
+    }
+
     const offset = previousNode instanceof Text ? previousNode.data.length : 0;
     return getCursorPositionFrom(previousNode, offset, previousNode, offset);
 }

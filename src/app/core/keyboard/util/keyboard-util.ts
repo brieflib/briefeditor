@@ -10,6 +10,7 @@ import {
     splitAtCursor
 } from "@/core/shared/type/cursor-position";
 import {
+    addPlaceholder,
     charLengthAfter,
     charLengthBefore,
     getChildFragment,
@@ -693,22 +694,6 @@ export function addBrForEmptyBlockAndNormalize(contentEditable: HTMLElement, cur
     }
 
     return normalize(contentEditable, cursorPosition);
-}
-
-/**
- * Adds a placeholder br for `block`'s now-empty line, before any nested list wrapper -
- * appending it after everything would put it below the nested list instead.
- */
-function addPlaceholder(block: HTMLElement) {
-    const br = document.createElement("br");
-    const nestedListWrapper = getDirectChildren(block, [Display.ListWrapper])[0];
-    if (nestedListWrapper) {
-        nestedListWrapper.before(br);
-    } else {
-        block.appendChild(br);
-    }
-
-    return br;
 }
 
 enum Direction {

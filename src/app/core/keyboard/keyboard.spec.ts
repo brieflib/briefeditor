@@ -1657,7 +1657,9 @@ describe("Backspace", () => {
         expectHtml(wrapper.innerHTML, `
             <ol>
                 <li>zero
-                    <ol><li>first</li></ol>
+                    <ol>
+                        <li class="start">first</li>
+                    </ol>
                 </li>
                 <li>second</li>
             </ol>
@@ -1780,6 +1782,43 @@ describe("Backspace", () => {
 
         const zero = getFirstChild(wrapper, "li");
         expectCursor(cursorPosition, zero, "zero".length);
+    });
+
+    test("Backspace in an empty nested item with three brs removes one br", () => {
+        const wrapper = createWrapper(`
+            <ul>
+                <li>zero
+                    <ul>
+                        <li class="start"><br><br><br>
+                            <ul>
+                                <li>first</li>
+                            </ul>
+                        </li>
+                    </ul>
+                </li>
+            </ul>
+        `);
+
+        const li = querySelector(wrapper, ".start");
+        selectRange(li, "".length, li, "".length);
+
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
+        expectHtml(wrapper.innerHTML, `
+            <ul>
+                <li>zero
+                    <ul>
+                        <li class="start"><br><br>
+                            <ul>
+                                <li>first</li>
+                            </ul>
+                        </li>
+                    </ul>
+                </li>
+            </ul>
+        `);
+
+        const br = getFirstChild(wrapper, ".start");
+        expectCursor(cursorPosition, br, "".length);
     });
 
     test("Backspace in an empty nested item keeps the item written below it", () => {
@@ -1915,7 +1954,7 @@ describe("Backspace", () => {
         expectHtml(wrapper.innerHTML, `
             <ol>
                 <li>zero</li>
-                <li><br>
+                <li class="start"><br>
                     <ol>
                         <li>first</li>
                     </ol>
@@ -1946,7 +1985,7 @@ describe("Backspace", () => {
         expectHtml(wrapper.innerHTML, `
             <ol>
                 <li>zero</li>
-                <li><br><br>
+                <li class="start"><br><br>
                     <ol>
                         <li>first</li>
                     </ol>
@@ -2011,9 +2050,9 @@ describe("Backspace", () => {
         selectRange(li, "".length, li, "".length);
 
         const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
-        expectHtml(wrapper.innerHTML, ``);
+        expectHtml(wrapper.innerHTML, `<p><br></p>`);
 
-        expectCursor(cursorPosition, wrapper, "".length);
+        expectCursor(cursorPosition, getFirstChild(wrapper, "p"), "".length);
     });
 
     test("Press backspace when selection is inside one paragraph", () => {
@@ -2192,5 +2231,77 @@ describe("Backspace", () => {
 
         const zeroFirst = getFirstChild(wrapper, "p + p");
         expectCursor(cursorPosition, zeroFirst, "zero".length);
+    });
+
+    test("Backspace at the start of a line after a nested list merges into its last item", () => {
+        const wrapper = createWrapper(`
+            <ul>
+                <li>zero
+                    <ul>
+                        <li>first</li>
+                    </ul>
+                </li>
+            </ul>
+            <p class="start">second</p>
+            <ul>
+                <li>third</li>
+            </ul>
+        `);
+
+        const second = getFirstChild(wrapper, ".start");
+        selectRange(second, "".length, second, "".length);
+
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
+        expectHtml(wrapper.innerHTML, `
+            <ul>
+                <li>zero
+                    <ul>
+                        <li>firstsecond</li>
+                    </ul>
+                </li>
+                <li>third</li>
+            </ul>
+        `);
+
+        const firstSecond = getFirstChild(wrapper, "li ul li");
+        expectCursor(cursorPosition, firstSecond, "first".length);
+    });
+
+    test("Backspace at the start of a line after a deeply nested list merges into its deepest item", () => {
+        const wrapper = createWrapper(`
+            <ul>
+                <li>zero
+                    <ul>
+                        <li>first
+                            <ul>
+                                <li>nested</li>
+                            </ul>
+                        </li>
+                    </ul>
+                </li>
+            </ul>
+            <p class="start">second</p>
+        `);
+
+        const second = getFirstChild(wrapper, ".start");
+        selectRange(second, "".length, second, "".length);
+
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
+        expectHtml(wrapper.innerHTML, `
+            <ul>
+                <li>zero
+                    <ul>
+                        <li>first
+                            <ul>
+                                <li>nestedsecond</li>
+                            </ul>
+                        </li>
+                    </ul>
+                </li>
+            </ul>
+        `);
+
+        const nestedSecond = getFirstChild(wrapper, "li ul li ul li");
+        expectCursor(cursorPosition, nestedSecond, "nested".length);
     });
 });

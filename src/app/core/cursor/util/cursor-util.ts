@@ -492,6 +492,20 @@ export function getLeafAtCursor(cursorPosition: CursorPosition): NodeOffset | nu
     return {node: leaf, offset: 0};
 }
 
+/** Moves a collapsed caret the browser anchored on an empty item onto that item's br. */
+export function anchorEmptyItemCursor(cursorPosition: CursorPosition): CursorPosition {
+    if (!isCollapsed(cursorPosition) || !(cursorPosition.startContainer instanceof HTMLElement)) {
+        return cursorPosition;
+    }
+
+    const leaf = getLeafAtCursor(cursorPosition);
+    if (!leaf || !isSchemaContain(leaf.node, [Display.SelfClose])) {
+        return cursorPosition;
+    }
+
+    return getCursorPositionFrom(leaf.node, leaf.offset, leaf.node, leaf.offset);
+}
+
 /**
  * The leaf a caret standing at the end of an item's line rests on when a nested list follows it. An empty
  * line is held open by its last self-close placeholder; every other caret keeps the regular reading.
