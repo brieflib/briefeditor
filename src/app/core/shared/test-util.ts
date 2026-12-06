@@ -75,6 +75,9 @@ export function testBackspace(wrapper: HTMLElement, cursorPosition = getCursorPo
     return new Normalizer(wrapper).backspaceEnsureEditorContent(cursorPosition);
 }
 
+export function testDelete(wrapper: HTMLElement, cursorPosition = getCursorPosition()) {
+    return new Normalizer(wrapper).deleteEnsureEditorContent(cursorPosition);
+}
 
 /** Asserts all four ends of `cursorPosition`; a collapsed cursor names only its start. */
 export function expectCursor(cursorPosition: CursorPosition | null | undefined, startContainer: Node | null | undefined,

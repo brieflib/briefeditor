@@ -49,6 +49,7 @@ import {
 } from "@/core/cursor/util/cursor-util";
 import {Command} from "@/core/command/type/command";
 import {SelfCloseRemoval, SelfCloseRemovalResult} from "@/core/keyboard/type/self-close-removal";
+import {Direction} from "@/core/shared/type/direction";
 
 /** The line holding the self-close nodes Backspace takes whole, if any. */
 function getWholeLine(contentEditable: HTMLElement, nodes: readonly Node[] | undefined): HTMLElement | null {
@@ -179,7 +180,7 @@ export function mergeBlocksNew(contentEditable: HTMLElement,
     }
 
     if (isSchemaContain(lastLine, [Display.List])) {
-        mergeItems(contentEditable, firstLine, lastLine);
+        //mergeItems(contentEditable, firstLine, lastLine);
         return;
     }
 
@@ -694,11 +695,6 @@ export function addBrForEmptyBlockAndNormalize(contentEditable: HTMLElement, cur
     }
 
     return normalize(contentEditable, cursorPosition);
-}
-
-enum Direction {
-    Previous,
-    Next
 }
 
 function findLeaf(block: HTMLElement, container: Node, offset: number, direction: Direction): Node | null {

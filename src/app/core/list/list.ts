@@ -20,6 +20,7 @@ import {
 } from "@/core/shared/type/cursor-position";
 import {convertList, ListClass, minusLevel, normalizeLists, parseList, plusLevel} from "@/core/list/type/list-class";
 import {Normalizer} from "@/core/normalize/normalize";
+import {Direction} from "@/core/shared/type/direction";
 
 /** A list nests five wrappers deep at most: one for the item's own level, one per level above it. */
 const deepestNestedLevel = 6;
@@ -216,6 +217,7 @@ export function rebuildList(root: HTMLElement, lists: ListClass[], cursorPositio
 export function mergeItems(contentEditable: HTMLElement,
                            firstLine: HTMLElement,
                            lastLine: HTMLElement,
+                           direction: Direction,
                            cursorPosition = getCursorPosition()) {
     const firstBlock = getBlockElement(contentEditable, firstLine);
     const lastBlock = getBlockElement(contentEditable, lastLine);
@@ -225,11 +227,19 @@ export function mergeItems(contentEditable: HTMLElement,
         cursorPosition = mergeLineIntoPrevious(contentEditable, firstLine, lastLine, cursorPosition);
     }
 
+    const isFirstLineEmpty = isListEmpty(firstLine);
     const firstLists = parseList(firstBlock);
     const lastLists = isSameRun ? firstLists : parseList(lastBlock);
 
     const firstIndex = firstLists.findIndex(list => list.selected);
     const lastIndex = lastLists.findIndex(list => list.selected);
+
+    // Delete from an empty line lets the line taking its place keep its list type.
+    const emptyLine = firstLists[firstIndex];
+    const replacedLine = firstLists[firstIndex + 1];
+    if (direction === Direction.Next && isFirstLineEmpty && emptyLine && replacedLine) {
+        replacedLine.listWrapper = emptyLine.listWrapper;
+    }
 
     const merged = [...firstLists.slice(0, firstIndex + 1), ...lastLists.slice(lastIndex + 1)];
     const normalized = normalizeLists(merged);

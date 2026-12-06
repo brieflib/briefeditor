@@ -5,25 +5,23 @@ import {
     isPlusIndentEnabled,
     mergeItems,
     minusIndent,
-    normalizeList,
-    plusIndent,
-    rebuildList
+    plusIndent
 } from "@/core/list/list";
-import {convertList, normalizeLists, parseList, plusLevel} from "@/core/list/type/list-class";
+import {convertList, normalizeLists, parseList} from "@/core/list/type/list-class";
 import {getCursorPosition} from "@/core/shared/type/cursor-position";
 import {
     createWrapper,
-    expectCursor,
     expectHtml,
     getFirstChild,
     getLastChild,
-    getText,
-    keydown, querySelector,
+    keydown,
+    querySelector,
     selectRange
 } from "@/core/shared/test-util";
 import {pasteHtml} from "@/core/clipboard/util/clipboard-util";
 import {handleKeyboardEvent} from "@/core/keyboard/keyboard";
 import {appendBeforeAndDelete} from "@/core/list/util/list-util";
+import {Direction} from "@/core/shared/type/direction";
 
 jest.mock("../shared/range-util", () => ({
         getRange: jest.fn()
@@ -2278,7 +2276,7 @@ describe("Merge items", () => {
         const second = getFirstChild(wrapper, ".end") as HTMLElement;
         selectRange(first, "first".length, second, "".length);
 
-        mergeItems(wrapper, querySelector(wrapper, ".start"), querySelector(wrapper, ".end"));
+        mergeItems(wrapper, querySelector(wrapper, ".start"), querySelector(wrapper, ".end"), Direction.Next);
 
         expectHtml(wrapper.innerHTML, `
             <ul>

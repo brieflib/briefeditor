@@ -66,3 +66,28 @@ export function isAtLineStart(contentEditable: HTMLElement, container: Node, off
     const before = range.cloneContents();
     return !before.textContent && !hasSelfCloseDescendant(before);
 }
+
+/** Whether the point stands at the very end of its line: no text and no self-close tag after it. */
+export function isAtLineEnd(contentEditable: HTMLElement, container: Node, offset: number) {
+    const line = getElement(contentEditable, container as HTMLElement, [Display.Line, Display.List]);
+    if (!line) {
+        return false;
+    }
+
+    const range = new Range();
+    // A caret on a self-close tag stands before it, so the tag itself is not after the caret.
+    if (isSchemaContain(container, [Display.SelfClose])) {
+        range.setStartAfter(container);
+    } else {
+        range.setStart(container, offset);
+    }
+    range.setEnd(line, line.childNodes.length);
+
+    const after = range.cloneContents();
+    // A nested list is its own items' text, not the item's line.
+    Array.from(after.childNodes)
+        .filter(child => isSchemaContain(child, [Display.ListWrapper]))
+        .forEach(child => child.remove());
+
+    return !after.textContent && !hasSelfCloseDescendant(after);
+}

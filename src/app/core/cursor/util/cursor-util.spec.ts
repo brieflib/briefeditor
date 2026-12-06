@@ -6,7 +6,7 @@ import {
     keydown,
     querySelector,
     selectRange, testBackspace,
-    testCursorPosition
+    testCursorPosition, testDelete
 } from "@/core/shared/test-util";
 import {
     getCursorAnchor,
@@ -725,26 +725,27 @@ describe("Cursor anchor after a Backspace", () => {
 describe("Cursor anchor after a Delete", () => {
     test("Should stay the same", () => {
         const wrapper = createWrapper(`<p class="start">z</p>`);
-        selectRange(getFirstChild(wrapper, ".start"), "".length, getFirstChild(wrapper, ".start"), "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
+        const z = getFirstChild(wrapper, ".start");
+        selectRange(z, "".length, z, "".length);
 
-        (wrapper.querySelector(".start") as HTMLElement).innerHTML = "<br>";
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
+        const cursorPosition = testDelete(wrapper);
 
-        expectCursor(cursorPosition, getFirstChild(wrapper, ".start"), "".length);
+        expectHtml(wrapper.innerHTML, `<p class="start"><br></p>`);
+        const br = getFirstChild(wrapper, ".start");
+        expectCursor(cursorPosition, br, 0);
     });
 
     // Delete removes the text after the caret, so the caret keeps its offset whatever the removed length.
     test("Should keep the offset when Delete removes both units of an emoji", () => {
         const wrapper = createWrapper(`<p class="start">zero😀first</p>`);
-        const text = getFirstChild(wrapper, ".start") as Text;
-        selectRange(text, "zero".length, text, "zero".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
+        const zeroEmojiFirst = getFirstChild(wrapper, ".start") as Text;
+        selectRange(zeroEmojiFirst, "zero".length, zeroEmojiFirst, "zero".length);
 
-        text.data = "zerofirst";
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
+        const cursorPosition = testDelete(wrapper);
 
-        expectCursor(cursorPosition, text, "zero".length);
+        expectHtml(wrapper.innerHTML, `<p class="start">zerofirst</p>`);
+        const zerofirst = getFirstChild(wrapper, ".start");
+        expectCursor(cursorPosition, zerofirst, "zero".length);
     });
 
     // The emptied item and the end of the item above count to the same offset.
@@ -752,11 +753,10 @@ describe("Cursor anchor after a Delete", () => {
         const wrapper = createWrapper(`<ul><li>zero</li><li class="start">f</li></ul>`);
         const f = getFirstChild(wrapper, ".start");
         selectRange(f, "".length, f, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        (wrapper.querySelector(".start") as HTMLElement).innerHTML = "<br>";
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
+        const cursorPosition = testDelete(wrapper);
 
+        expectHtml(wrapper.innerHTML, `<ul><li>zero</li><li class="start"><br></li></ul>`);
         const br = getFirstChild(wrapper, ".start");
         expectCursor(cursorPosition, br, 0);
     });
@@ -765,11 +765,10 @@ describe("Cursor anchor after a Delete", () => {
         const wrapper = createWrapper(`<ul><li><br></li><li class="start">f</li></ul>`);
         const f = getFirstChild(wrapper, ".start");
         selectRange(f, "".length, f, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        (wrapper.querySelector(".start") as HTMLElement).innerHTML = "<br>";
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
+        const cursorPosition = testDelete(wrapper);
 
+        expectHtml(wrapper.innerHTML, `<ul><li><br></li><li class="start"><br></li></ul>`);
         const br = getFirstChild(wrapper, ".start");
         expectCursor(cursorPosition, br, 0);
     });
@@ -779,13 +778,12 @@ describe("Cursor anchor after a Delete", () => {
         const wrapper = createWrapper(`<ul><li>zero</li><li class="start"><strong>f</strong>second</li></ul>`);
         const f = getFirstChild(wrapper, ".start strong");
         selectRange(f, "".length, f, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        const strong = querySelector(wrapper, ".start strong");
-        strong.remove();
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
+        const cursorPosition = testDelete(wrapper);
 
-        expectCursor(cursorPosition, getFirstChild(wrapper, ".start"), "".length);
+        expectHtml(wrapper.innerHTML, `<ul><li>zero</li><li class="start">second</li></ul>`);
+        const second = getFirstChild(wrapper, ".start");
+        expectCursor(cursorPosition, second, 0);
     });
 
     // The merged text keeps its strong; the caret stays at the end of its own line, not inside the strong.
@@ -794,16 +792,9 @@ describe("Cursor anchor after a Delete", () => {
         const zero = getFirstChild(wrapper, ".start");
         selectRange(zero, "zero".length, zero, "zero".length);
 
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
+        const cursorPosition = testDelete(wrapper);
 
-        const start = querySelector(wrapper, ".start");
-        const strong = querySelector(wrapper, ".end strong");
-        start.append(strong);
-        const end = querySelector(wrapper, ".end");
-        end.remove();
-
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
-
+        expectHtml(wrapper.innerHTML, `<ul><li class="start">zero<strong>first</strong></li></ul>`);
         expectCursor(cursorPosition, zero, "zero".length);
     });
 
@@ -813,24 +804,21 @@ describe("Cursor anchor after a Delete", () => {
         const zero = getFirstChild(wrapper, ".start");
         selectRange(zero, "zero".length, zero, "zero".length);
 
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
+        const cursorPosition = testDelete(wrapper);
 
-        const br = querySelector(wrapper, ".start br");
-        br.remove();
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
-
-        expectCursor(cursorPosition, zero, "zero".length);
+        expectHtml(wrapper.innerHTML, `<p class="start">zerofirst</p>`);
+        const zerofirst = getFirstChild(wrapper, ".start");
+        expectCursor(cursorPosition, zerofirst, "zero".length);
     });
 
     test("Should keep the offset when Delete removes a line break that locates before another line break", () => {
         const wrapper = createWrapper(`<p class="start">zero<br><br>first</p>`);
         const zero = getFirstChild(wrapper, ".start");
         selectRange(zero, "zero".length, zero, "zero".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        wrapper.querySelectorAll(".start br")[0]?.remove();
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
+        const cursorPosition = testDelete(wrapper);
 
+        expectHtml(wrapper.innerHTML, `<p class="start">zero<br>first</p>`);
         expectCursor(cursorPosition, zero, "zero".length);
     });
 
@@ -838,12 +826,11 @@ describe("Cursor anchor after a Delete", () => {
         const wrapper = createWrapper(`<p class="start">zero<br><br><br><br>first</p>`);
         const secondBr = wrapper.querySelectorAll(".start br")[1] as HTMLElement;
         selectRange(secondBr, "".length, secondBr, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        wrapper.querySelectorAll(".start br")[2]?.remove();
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
+        const cursorPosition = testDelete(wrapper);
 
-        expectCursor(cursorPosition, secondBr, "".length);
+        expectHtml(wrapper.innerHTML, `<p class="start">zero<br><br><br>first</p>`);
+        expectCursor(cursorPosition, secondBr, 0);
     });
 
     // An empty line only loses a br; the caret stays on it.
@@ -851,24 +838,23 @@ describe("Cursor anchor after a Delete", () => {
         const wrapper = createWrapper(`<p>zero</p><p class="start"><br><br></p><p>first</p>`);
         const firstBr = getFirstChild(wrapper, ".start");
         selectRange(firstBr, "".length, firstBr, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        wrapper.querySelectorAll(".start br")[1]?.remove();
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
+        const cursorPosition = testDelete(wrapper);
 
-        expectCursor(cursorPosition, getFirstChild(wrapper, ".start"), "".length);
+        expectHtml(wrapper.innerHTML, `<p>zero</p><p class="start"><br></p><p>first</p>`);
+        const br = getFirstChild(wrapper, ".start");
+        expectCursor(cursorPosition, br, 0);
     });
 
     test("Should keep the caret at the start of zero when Delete removes the empty item it stands on", () => {
         const wrapper = createWrapper(`<ul><li class="start"><br></li><li class="end">zero</li></ul>`);
         const br = getFirstChild(wrapper, ".start");
         selectRange(br, "".length, br, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        wrapper.innerHTML = `<ul><li class="start">zero</li></ul>`;
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
+        const cursorPosition = testDelete(wrapper);
 
-        const zero = getFirstChild(wrapper, ".start");
+        expectHtml(wrapper.innerHTML, `<ul><li class="end">zero</li></ul>`);
+        const zero = getFirstChild(wrapper, ".end");
         expectCursor(cursorPosition, zero, "".length);
     });
 
@@ -876,25 +862,23 @@ describe("Cursor anchor after a Delete", () => {
         const wrapper = createWrapper(`<p class="start">zero<img src="image.png">first</p>`);
         const zero = getFirstChild(wrapper, ".start");
         selectRange(zero, "zero".length, zero, "zero".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        wrapper.querySelector(".start img")?.remove();
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
+        const cursorPosition = testDelete(wrapper);
 
-        expectCursor(cursorPosition, zero, "zero".length);
+        expectHtml(wrapper.innerHTML, `<p class="start">zerofirst</p>`);
+        const zerofirst = getFirstChild(wrapper, ".start");
+        expectCursor(cursorPosition, zerofirst, "zero".length);
     });
 
-    // The anchor counts from the block before the caret's line, which Delete leaves in place.
+    // The line before the image block stays, so the caret keeps its place on it.
     test("Should keep the caret on the line before the image block Delete removed", () => {
         const wrapper = createWrapper(`<p class="start">zero</p><p class="be-image"><img src="image.png"></p><p>first</p>`);
         const zero = getFirstChild(wrapper, ".start");
         selectRange(zero, "zero".length, zero, "zero".length);
 
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
+        const cursorPosition = testDelete(wrapper);
 
-        wrapper.querySelector(".be-image")?.remove();
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
-
+        expectHtml(wrapper.innerHTML, `<p class="start">zero</p><p>first</p>`);
         expectCursor(cursorPosition, zero, "zero".length);
     });
 
@@ -903,13 +887,12 @@ describe("Cursor anchor after a Delete", () => {
         const wrapper = createWrapper(`<p class="start">zero</p><p class="end">first</p>`);
         const zero = getFirstChild(wrapper, ".start");
         selectRange(zero, "zero".length, zero, "zero".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        (wrapper.querySelector(".start") as HTMLElement).append(getFirstChild(wrapper, ".end"));
-        wrapper.querySelector(".end")?.remove();
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
+        const cursorPosition = testDelete(wrapper);
 
-        expectCursor(cursorPosition, zero, "zero".length);
+        expectHtml(wrapper.innerHTML, `<p class="start">zerofirst</p>`);
+        const zerofirst = getFirstChild(wrapper, ".start");
+        expectCursor(cursorPosition, zerofirst, "zero".length);
     });
 
     // The nested item joins its parent; Delete removes no text, so the offset stays.
@@ -917,13 +900,12 @@ describe("Cursor anchor after a Delete", () => {
         const wrapper = createWrapper(`<ul><li class="start">zero<ul><li class="end">first</li></ul></li></ul>`);
         const zero = getFirstChild(wrapper, ".start");
         selectRange(zero, "zero".length, zero, "zero".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        (wrapper.querySelector(".start") as HTMLElement).append(getFirstChild(wrapper, ".end"));
-        wrapper.querySelector(".start ul")?.remove();
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
+        const cursorPosition = testDelete(wrapper);
 
-        expectCursor(cursorPosition, zero, "zero".length);
+        expectHtml(wrapper.innerHTML, `<ul><li class="start">zerofirst</li></ul>`);
+        const zerofirst = getFirstChild(wrapper, ".start");
+        expectCursor(cursorPosition, zerofirst, "zero".length);
     });
 
     // An empty text holds nothing to remove; Delete steps over it to the emoji after.
@@ -933,11 +915,9 @@ describe("Cursor anchor after a Delete", () => {
         const zero = getFirstChild(wrapper, "p");
         selectRange(zero, "zero".length, zero, "zero".length);
 
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
+        const cursorPosition = testDelete(wrapper);
 
-        (getLastChild(wrapper, ".start") as Text).data = "first";
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
-
+        expectHtml(wrapper.innerHTML, `<p>zero<strong class="start">first</strong></p>`);
         expectCursor(cursorPosition, zero, "zero".length);
     });
 
@@ -946,11 +926,10 @@ describe("Cursor anchor after a Delete", () => {
         const wrapper = createWrapper(`<p>zero<strong class="start">first</strong>second</p>`);
         const zero = getFirstChild(wrapper, "p");
         selectRange(zero, "zero".length, zero, "zero".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        getFirstChild(wrapper, ".start").textContent = "irst";
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
+        const cursorPosition = testDelete(wrapper);
 
+        expectHtml(wrapper.innerHTML, `<p>zero<strong class="start">irst</strong>second</p>`);
         expectCursor(cursorPosition, zero, "zero".length);
     });
 
@@ -959,13 +938,12 @@ describe("Cursor anchor after a Delete", () => {
         const wrapper = createWrapper(`<ul><li>zero</li><li class="start">f<strong>second</strong></li></ul>`);
         const f = getFirstChild(wrapper, ".start");
         selectRange(f, "".length, f, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        (f as Text).remove();
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
+        const cursorPosition = testDelete(wrapper);
 
-        const second = getFirstChild(wrapper, ".start strong")
-        expectCursor(cursorPosition, second, "".length);
+        expectHtml(wrapper.innerHTML, `<ul><li>zero</li><li class="start"><strong>second</strong></li></ul>`);
+        const second = getFirstChild(wrapper, ".start strong");
+        expectCursor(cursorPosition, second, 0);
     });
 
     // The caret stands after the br, so Delete removes the first character of the text after it.
@@ -973,24 +951,24 @@ describe("Cursor anchor after a Delete", () => {
         const wrapper = createWrapper(`<p class="start">zero<br>first</p>`);
         const first = getLastChild(wrapper, ".start") as Text;
         selectRange(first, "".length, first, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        first.data = "irst";
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
+        const cursorPosition = testDelete(wrapper);
 
-        expectCursor(cursorPosition, first, "".length);
+        expectHtml(wrapper.innerHTML, `<p class="start">zero<br>irst</p>`);
+        const irst = getLastChild(wrapper, ".start");
+        expectCursor(cursorPosition, irst, 0);
     });
 
     test("Should keep the caret after both line breaks when Delete removes the first character after them", () => {
         const wrapper = createWrapper(`<p class="start">zero<br><br>first</p>`);
         const first = getLastChild(wrapper, ".start") as Text;
         selectRange(first, "".length, first, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        first.data = "irst";
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
+        const cursorPosition = testDelete(wrapper);
 
-        expectCursor(cursorPosition, first, "".length);
+        expectHtml(wrapper.innerHTML, `<p class="start">zero<br><br>irst</p>`);
+        const irst = getLastChild(wrapper, ".start");
+        expectCursor(cursorPosition, irst, 0);
     });
 
     // No br stands before the strong, so the caret at its start and the end of the text before it are one place.
@@ -998,13 +976,12 @@ describe("Cursor anchor after a Delete", () => {
         const wrapper = createWrapper(`<p>zero<strong class="start">first</strong></p>`);
         const first = getFirstChild(wrapper, ".start") as Text;
         selectRange(first, "".length, first, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        first.data = "irst";
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
+        const cursorPosition = testDelete(wrapper);
 
-        const irst = getFirstChild(wrapper, ".start")
-        expectCursor(cursorPosition, irst, "".length);
+        expectHtml(wrapper.innerHTML, `<p>zero<strong class="start">irst</strong></p>`);
+        const irst = getFirstChild(wrapper, ".start");
+        expectCursor(cursorPosition, irst, 0);
     });
 });
 
@@ -1013,11 +990,9 @@ describe("Deletes range end from a caret on a br", () => {
         const wrapper = createWrapper(`<ul><li class="start">zero</li><li><br></li></ul>`);
         selectRange(getFirstChild(wrapper, ".start"), "zero".length, getFirstChild(wrapper, ".start"), "zero".length);
 
-        const cursorAnchor = getCursorAnchor(wrapper);
+        const cursorPosition = testDelete(wrapper);
 
-        wrapper.querySelector("br")?.remove();
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
-
+        expectHtml(wrapper.innerHTML, `<ul><li class="start">zero</li></ul>`);
         expectCursor(cursorPosition, getFirstChild(wrapper, ".start"), "zero".length);
     });
 
@@ -1030,12 +1005,21 @@ describe("Deletes range end from a caret on a br", () => {
                       <ol><li class="end">first</li></ol>
                   </li>
               </ol>
-          `);
+        `);
         const br = getFirstChild(wrapper, ".start");
         selectRange(br, 0, br, 0);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, getNextCharacterAnchor(wrapper, getCursorPosition()));
+        const cursorPosition = testDelete(wrapper);
 
+        expectHtml(wrapper.innerHTML, `
+            <ol>
+                <li>zero
+                    <ol>
+                        <li class="end">first</li>
+                    </ol>
+                </li>
+            </ol>
+        `);
         const first = getFirstChild(wrapper, ".end");
         expectCursor(cursorPosition, first, "".length);
     });
@@ -1045,31 +1029,36 @@ describe("Deletes range end from a caret on a br", () => {
         const wrapper = createWrapper(`
               <p class="start">zero<br><br></p>
               <p class="end">first</p>
-          `);
+        `);
         const br = getLastChild(wrapper, ".start");
-        selectRange(br, "".length, br, "".length);
+        selectRange(br, 0, br, 0);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, getNextCharacterAnchor(wrapper, getCursorPosition()));
+        const cursorPosition = testDelete(wrapper);
 
+        expectHtml(wrapper.innerHTML, `
+            <p class="start">zero<br></p>
+            <p class="end">first</p>
+        `);
         const first = getFirstChild(wrapper, ".end");
         expectCursor(cursorPosition, first, "".length);
     });
 
     test("When cursor is at the start of empty element should go to a line break of previous empty element", () => {
         const wrapper = createWrapper(`
-          <p><br/><br/></p>
-          <h1 class="start"><br/></h1>
-          <p>zero</p>
+            <p><br><br></p>
+            <h1 class="start"><br></h1>
+            <p>zero</p>
         `);
-
         const br = getFirstChild(wrapper, ".start");
-        selectRange(br, "".length, br, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Backspace"));
+        selectRange(br, 0, br, 0);
 
-        querySelector(wrapper, "p br").remove();
+        const cursorPosition = testDelete(wrapper);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
-        expectCursor(cursorPosition, getFirstChild(wrapper, ".start"), 0);
+        expectHtml(wrapper.innerHTML, `
+            <p><br><br></p>
+            <p>zero</p>
+        `);
+        expectCursor(cursorPosition, getFirstChild(wrapper, "p"), 0);
     });
 });
 

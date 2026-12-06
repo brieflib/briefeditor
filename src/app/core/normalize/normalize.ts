@@ -2,14 +2,19 @@ import {
     BackspaceBlockAction,
     backspaceBlockNew,
     collapseLeaves,
+    DeleteBlockAction,
+    deleteBlockNew,
     extractFirstLevel,
     filterLeafParents,
     getInvolvedCursorPosition,
-    getLeafNodes, getMergeTarget,
+    getLeafNodes,
+    getMergeTarget,
     getNormalizedCursorPosition,
-    maybeInsertCarrier, mergePreviousListItem,
+    maybeInsertCarrier,
+    mergeNextListItem,
+    mergePreviousListItem,
     normalizeBackspaceNew,
-    normalizeBreakNew,
+    normalizeBreakNew, normalizeDeleteNew,
     normalizeMergeNew,
     normalizeNew,
     normalizeRemoveNew,
@@ -23,13 +28,9 @@ import {
 import {
     addPlaceholder,
     ensureEditorContent,
-    getElement, getLastNode,
-    getPreviousLine,
+    getElement,
     getRootElement,
-    isOnlySelfClose,
-    removeCurrentEmptyBlock,
-    removePrecedingElement,
-    removePreviousImageBlock
+    isOnlySelfClose
 } from "@/core/shared/element-util";
 import {
     anchorEmptyItemCursor,
@@ -41,7 +42,8 @@ import {
     CursorPosition,
     deleteContents,
     extractContents,
-    getCursorPosition, getCursorPositionFrom,
+    getCursorPosition,
+    getCursorPositionFrom,
     getSelectedTexts,
     insertNode,
     isCollapsed,
@@ -50,13 +52,13 @@ import {
     wrapCursorPosition,
     wrapWithNeighbours
 } from "@/core/shared/type/cursor-position";
+import {Direction} from "@/core/shared/type/direction";
 import {getFirstSelectedRoot, getSelectedBlock, getSelectedBlocks, getSelectedRoot} from "@/core/selection/selection";
-import {getNextListWrapper, getPreviousListWrapper, hasOwnLineContent} from "@/core/list/util/list-util";
+import {getNextListWrapper, getPreviousListWrapper} from "@/core/list/util/list-util";
 import {Attributes} from "@/core/command/type/command";
 import {Carrier} from "@/core/carrier/carrier";
 import {Display, isSchemaContain} from "@/core/normalize/type/schema";
-import {isAtLineStart, isCursorAtStartOfBlock} from "@/core/cursor/cursor";
-import {mergeItems} from "@/core/list/list";
+import {isAtLineEnd, isAtLineStart, isCursorAtStartOfBlock} from "@/core/cursor/cursor";
 
 export class Normalizer {
     private readonly contentEditable: HTMLElement;
@@ -153,23 +155,40 @@ export class Normalizer {
         return getNormalizedCursorPosition(normalized);
     }
 
-    /** Merges `lastBlock` into `firstBlock`, rebuilding every root from the one before the first block's root to the one after the last block's. */
-    public mergeBlocks(cursorPosition = getCursorPosition()): CursorPosition | undefined {
+    /**
+     * Merges the block pair on `direction`'s side of the cursor into one, rebuilding every root
+     * between them.
+     */
+    public mergeBlocks(cursorPosition = getCursorPosition(),
+                       direction = Direction.Previous): CursorPosition | undefined {
         let firstRoot = getRootElement(this.contentEditable, cursorPosition.startContainer);
-        const lastRoot = getRootElement(this.contentEditable, cursorPosition.endContainer);
+        let lastRoot = getRootElement(this.contentEditable, cursorPosition.endContainer);
 
-        const isBoundaryBackspace = isCollapsed(cursorPosition) && isCursorAtStartOfBlock(this.contentEditable, cursorPosition);
-        const previousRoot = lastRoot.previousElementSibling;
-        if (isBoundaryBackspace && previousRoot instanceof HTMLElement) {
-            firstRoot = lastRoot.previousElementSibling as HTMLElement;
+        let isBoundaryBackspace = false;
+        if (direction === Direction.Previous) {
+            isBoundaryBackspace = isCollapsed(cursorPosition) && isCursorAtStartOfBlock(this.contentEditable, cursorPosition);
+            const previousRoot = lastRoot.previousElementSibling;
+            if (isBoundaryBackspace && previousRoot instanceof HTMLElement) {
+                firstRoot = previousRoot;
+            }
+        } else {
+            const nextRoot = firstRoot.nextElementSibling;
+            if (!nextRoot) {
+                return cursorPosition;
+            }
+            lastRoot = nextRoot as HTMLElement;
         }
 
-        if (isBoundaryBackspace && lastRoot.previousElementSibling) {
-            firstRoot = lastRoot.previousElementSibling as HTMLElement;
+        let firstBlock: HTMLElement | null;
+        let lastBlock: HTMLElement | null;
+        if (direction === Direction.Previous) {
+            firstBlock = getMergeTarget(this.contentEditable, firstRoot, isBoundaryBackspace);
+            lastBlock = getElement(this.contentEditable, cursorPosition.endContainer, [Display.FirstLevel, Display.List]);
+        } else {
+            firstBlock = getElement(this.contentEditable, cursorPosition.startContainer, [Display.FirstLevel, Display.List]);
+            lastBlock = getElement(this.contentEditable, lastRoot, [Display.FirstLevel, Display.List]);
         }
 
-        const firstBlock = getMergeTarget(this.contentEditable, firstRoot, isBoundaryBackspace);
-        const lastBlock = getElement(this.contentEditable, cursorPosition.endContainer, [Display.FirstLevel, Display.List]);
         if (!firstBlock || !lastBlock) {
             return cursorPosition;
         }
@@ -203,6 +222,41 @@ export class Normalizer {
 
     public backspaceEnsureEditorContent(cursorPosition = getCursorPosition()) {
         return ensureEditorContent(this.contentEditable, this.backspace(cursorPosition));
+    }
+
+    public deleteEnsureEditorContent(cursorPosition = getCursorPosition()) {
+        return ensureEditorContent(this.contentEditable, this.delete(cursorPosition));
+    }
+
+    private delete(cursorPosition = getCursorPosition()): CursorPosition | undefined {
+        if (isCollapsed(cursorPosition) && isAtLineEnd(this.contentEditable, cursorPosition.startContainer, cursorPosition.startOffset)) {
+            const listCursor = mergeNextListItem(this.contentEditable, cursorPosition);
+            if (listCursor) {
+                return listCursor;
+            }
+
+            const blockResult = deleteBlockNew(this.contentEditable, cursorPosition);
+            switch (blockResult.action) {
+                case DeleteBlockAction.Cursor:
+                    return blockResult.cursorPosition;
+                case DeleteBlockAction.Merge:
+                    return this.mergeBlocks(cursorPosition, Direction.Next);
+                case DeleteBlockAction.Fallthrough:
+                    break;
+            }
+        }
+
+        const current = getRootElement(this.contentEditable, cursorPosition.endContainer);
+        const involved = wrapCursorPosition(current.previousElementSibling ?? current, current.nextElementSibling ?? current);
+        if (!involved) {
+            return cursorPosition;
+        }
+
+        const fragment = extractContents(involved);
+        const normalized = normalizeDeleteNew(this.contentEditable, fragment, cursorPosition);
+        insertNode(involved, normalized.node);
+
+        return getNormalizedCursorPosition(normalized);
     }
 
     /**

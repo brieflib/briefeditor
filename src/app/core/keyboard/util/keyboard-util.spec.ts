@@ -6,7 +6,7 @@ import {
     getLastChild, getText,
     keydown,
     querySelector,
-    selectRange, testBackspace
+    selectRange, testBackspace, testDelete
 } from "@/core/shared/test-util";
 import {mergeBlocksNew, mergePreviousBlock, newLine} from "@/core/keyboard/util/keyboard-util";
 import {getCursorPosition} from "@/core/shared/type/cursor-position";
@@ -93,26 +93,6 @@ describe("Merge previous element", () => {
         `);
 
         expectCursor(cursorPosition, getFirstChild(wrapper, "h1"), 0);
-    });
-
-    test("Should remove one of the multiple brs", () => {
-        const wrapper = createWrapper(`
-          <p class="start"><br/><br/><br/></p>
-          <p>zero</p>
-        `);
-
-        const br = wrapper.querySelectorAll("p br")[1] as HTMLElement;
-        selectRange(br, "".length, br, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
-
-        mergeBlocksNew(wrapper, keydown("Delete"));
-        expectHtml(wrapper.innerHTML, `
-          <p class="start"><br/><br/></p>
-          <p>zero</p>
-        `);
-
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
-        expectCursor(cursorPosition, getLastChild(wrapper, "p"), 0);
     });
 
     test("When cursor is at the start should remove previous br element", () => {
@@ -465,7 +445,6 @@ describe("Merge previous element", () => {
 
         expectCursor(cursorPosition, wrapper.querySelector("li")?.firstChild, 0);
     });
-
 });
 
 describe("Merge next element", () => {
@@ -474,17 +453,14 @@ describe("Merge next element", () => {
             <p class="start">zero</p>
             <h1>first <em>second</em></h1>
         `);
-
         const zero = getFirstChild(wrapper, ".start");
         selectRange(zero, "zero".length, zero, "zero".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        mergeBlocksNew(wrapper, keydown("Delete"));
+        const cursorPosition = testDelete(wrapper);
+
         expectHtml(wrapper.innerHTML, `
             <p class="start">zerofirst <em>second</em></p>
         `);
-
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "p"), 4);
     });
 
@@ -499,20 +475,17 @@ describe("Merge next element", () => {
             </ul>
             <p>second</p>
         `);
-
         const br = getFirstChild(wrapper, ".start");
         selectRange(br, 0, br, 0);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        mergeBlocksNew(wrapper, keydown("Delete"));
+        const cursorPosition = testDelete(wrapper);
+
         expectHtml(wrapper.innerHTML, `
             <ul>
                 <li>first</li>
             </ul>
             <p>second</p>
         `);
-
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "ul li"), 0);
     });
 
@@ -531,9 +504,9 @@ describe("Merge next element", () => {
 
         const br = getFirstChild(wrapper, ".start");
         selectRange(br, 0, br, 0);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        mergeBlocksNew(wrapper, keydown("Delete"));
+        const cursorPosition = testDelete(wrapper);
+
         expectHtml(wrapper.innerHTML, `
             <ul>
                 <li>first
@@ -545,7 +518,6 @@ describe("Merge next element", () => {
             <p>third</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "ul li"), 0);
     });
 
@@ -566,9 +538,9 @@ describe("Merge next element", () => {
 
         const br = getFirstChild(wrapper, ".start");
         selectRange(br, 0, br, 0);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        mergeBlocksNew(wrapper, keydown("Delete"));
+        const cursorPosition = testDelete(wrapper);
+
         expectHtml(wrapper.innerHTML, `
             <ul>
                 <li>first
@@ -580,7 +552,6 @@ describe("Merge next element", () => {
             <p>second</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "ul li"), 0);
     });
 
@@ -599,9 +570,8 @@ describe("Merge next element", () => {
 
         const br = getFirstChild(wrapper, ".start");
         selectRange(br, 0, br, 0);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        mergeBlocksNew(wrapper, keydown("Delete"));
+        const cursorPosition = testDelete(wrapper);
         expectHtml(wrapper.innerHTML, `
             <ul>
                 <li>first</li>
@@ -609,8 +579,6 @@ describe("Merge next element", () => {
             </ul>
             <p>third</p>
         `);
-
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "ul li"), 0);
     });
 
@@ -622,14 +590,12 @@ describe("Merge next element", () => {
 
         const zero = getFirstChild(wrapper, ".start");
         selectRange(zero, "zero".length, zero, "zero".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        mergeBlocksNew(wrapper, keydown("Delete"));
+        const cursorPosition = testDelete(wrapper);
+
         expectHtml(wrapper.innerHTML, `
             <p class="start">zero</p>
         `);
-
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "p"), 4);
     });
 
@@ -640,15 +606,13 @@ describe("Merge next element", () => {
         `);
 
         const br = getFirstChild(wrapper, ".start");
-        selectRange(br, "".length, br, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
+        selectRange(br, 0, br, 0);
 
-        mergeBlocksNew(wrapper, keydown("Delete"));
+        const cursorPosition = testDelete(wrapper);
+
         expectHtml(wrapper.innerHTML, `
             <p>zero</p>
         `);
-
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "p"), 0);
     });
 
@@ -663,15 +627,14 @@ describe("Merge next element", () => {
 
         const first = getFirstChild(wrapper, ".start");
         selectRange(first, "first".length, first, "first".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        mergeBlocksNew(wrapper, keydown("Delete"));
+        const cursorPosition = testDelete(wrapper);
+
         expectHtml(wrapper.innerHTML, `
             <p>zero</p>
             <h1 class="start">firstsecond</h1>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "h1"), 5);
     });
 
@@ -683,14 +646,68 @@ describe("Merge next element", () => {
 
         const br = getFirstChild(wrapper, ".start");
         selectRange(br, "".length, br, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        mergeBlocksNew(wrapper, keydown("Delete"));
+        const cursorPosition = testDelete(wrapper);
+
         expectHtml(wrapper.innerHTML, `                                                                                                                                                                               
              <h1 class="start"><br></h1>                                                                                                                                                                              
          `);
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "h1"), 0);
+    });
+
+    test("When cursor is at the start of empty element should remove next empty element", () => {
+        const wrapper = createWrapper(`
+            <p class="start"><br/></p>
+            <p><br/></p>
+        `);
+
+        const br = getFirstChild(wrapper, ".start");
+        selectRange(br, "".length, br, "".length);
+
+        const cursorPosition = testDelete(wrapper);
+
+        expectHtml(wrapper.innerHTML, `
+            <p class="start"><br/></p>
+        `);
+
+        expectCursor(cursorPosition, getFirstChild(wrapper, "p"), 0, getLastChild(wrapper, "p"), 0);
+    });
+
+    test("When cursor is at the start of empty element should remove start element", () => {
+        const wrapper = createWrapper(`
+            <p class="start"><br/></p>
+            <p class="end">first</p>
+        `);
+
+        const br = getFirstChild(wrapper, ".start");
+        selectRange(br, "".length, br, "".length);
+
+        const cursorPosition = testDelete(wrapper);
+
+        expectHtml(wrapper.innerHTML, `
+            <p class="end">first</p>
+        `);
+
+        expectCursor(cursorPosition, getFirstChild(wrapper, "p"), 0, getLastChild(wrapper, "p"), 0);
+    });
+
+    test("Should remove one of the multiple brs", () => {
+        const wrapper = createWrapper(`
+          <p class="start"><br/><br/><br/></p>
+          <p>zero</p>
+        `);
+
+        const br = wrapper.querySelectorAll("p br")[1] as HTMLElement;
+        selectRange(br, "".length, br, "".length);
+
+        const cursorPosition = testDelete(wrapper);
+
+        expectHtml(wrapper.innerHTML, `
+          <p class="start"><br/><br/></p>
+          <p>zero</p>
+        `);
+
+        expectCursor(cursorPosition, getLastChild(wrapper, "p"), 0);
     });
 });
 
@@ -1640,44 +1657,6 @@ describe("Cursor position after key press", () => {
         mergeBlocksNew(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
             <p class="start"><br/></p>
-        `);
-
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
-        expectCursor(cursorPosition, getFirstChild(wrapper, "p"), 0, getLastChild(wrapper, "p"), 0);
-    });
-
-    test("When cursor is at the start of empty element should remove next empty element", () => {
-        const wrapper = createWrapper(`
-            <p class="start"><br/></p>
-            <p><br/></p>
-        `);
-
-        const br = getFirstChild(wrapper, ".start");
-        selectRange(br, "".length, br, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
-
-        mergeBlocksNew(wrapper, keydown("Delete"));
-        expectHtml(wrapper.innerHTML, `
-            <p class="start"><br/></p>
-        `);
-
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
-        expectCursor(cursorPosition, getFirstChild(wrapper, "p"), 0, getLastChild(wrapper, "p"), 0);
-    });
-
-    test("When cursor is at the start of empty element should remove start element", () => {
-        const wrapper = createWrapper(`
-            <p class="start"><br/></p>
-            <p class="end">first</p>
-        `);
-
-        const br = getFirstChild(wrapper, ".start");
-        selectRange(br, "".length, br, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
-
-        mergeBlocksNew(wrapper, keydown("Delete"));
-        expectHtml(wrapper.innerHTML, `
-            <p class="end">first</p>
         `);
 
         const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);

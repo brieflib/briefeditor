@@ -53,6 +53,66 @@ export function removePrecedingElement(
     return isBlockRemoved;
 }
 
+/**
+ * Removes the self-close node after the cursor's block, and that block itself once the node leaves it empty.
+ *
+ * @returns The cursor after the removal, or `undefined` when nothing after the cursor was removed.
+ */
+export function removeFollowingElement(
+    contentEditable: HTMLElement,
+    cursorPosition: CursorPosition
+): CursorPosition | undefined {
+    if (cursorPosition.endContainer instanceof HTMLElement &&
+        isSchemaContain(cursorPosition.endContainer, [Display.SelfClose])) {
+        const block = getRootElement(contentEditable, cursorPosition.endContainer);
+        const previousBlock = block.previousElementSibling;
+
+        // A lone br only holds its block open: the block goes, and the caret lands on the line break before it.
+        if (hasLoneSelfClose(block) &&
+            previousBlock instanceof HTMLElement && isOnlySelfClose(previousBlock)) {
+            block.remove();
+            const lineBreak = getFirstText(previousBlock);
+            return getCursorPositionFrom(lineBreak, 0, lineBreak, 0);
+        }
+
+        let next = cursorPosition.endContainer.nextSibling
+            ? cursorPosition.endContainer.nextSibling
+            : getNextNode(contentEditable, cursorPosition.endContainer);
+        if (!next) {
+            return undefined;
+        }
+
+        cursorPosition.endContainer.remove();
+        next = getFirstText(next);
+        return getCursorPositionFrom(next, 0, next, 0);
+    }
+
+    const nextNode = getNextNode(contentEditable, cursorPosition.endContainer);
+    if (!nextNode) {
+        return undefined;
+    }
+
+    const next = getFirstText(nextNode);
+    const nextBlock = getRootElement(contentEditable, next);
+    let isRemoved = false;
+
+    if (next instanceof HTMLElement && isSchemaContain(next, [Display.SelfClose])) {
+        next.remove();
+        isRemoved = true;
+    }
+
+    if (!nextBlock.hasChildNodes()) {
+        nextBlock.remove();
+        isRemoved = true;
+    }
+
+    if (!isRemoved) {
+        return undefined;
+    }
+
+    return cursorPosition;
+}
+
 /** Whether `parent` holds `child` as its only content, whitespace-only text aside. */
 export function containsOnly(parent: Node, child: Node): boolean {
     const content = Array.from(parent.childNodes)
@@ -205,6 +265,22 @@ export function getNextNodeNew(findTill: Node, node: Node) {
 export function getPreviousNotBlankLeaf(findTill: HTMLElement, node: Node | null) {
     while (node) {
         node = getLastNode(getPreviousNodeNew(findTill, node));
+
+        if (node instanceof Text && node.data) {
+            return node;
+        }
+
+        if (isSchemaContain(node, [Display.SelfClose])) {
+            return node;
+        }
+    }
+
+    return node;
+}
+
+export function getNextNotBlankLeaf(findTill: HTMLElement, node: Node | null) {
+    while (node) {
+        node = getFirstTextNew(getNextNodeNew(findTill, node));
 
         if (node instanceof Text && node.data) {
             return node;
