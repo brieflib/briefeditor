@@ -102,13 +102,12 @@ export function wrapCursorPosition(first?: Node, last?: Node) {
 }
 
 /**
- * A cursor position around the roots from `firstRoot` to `lastRoot` and the root on each side of them, so the
- * rebuild joins lists a removed line stood between.
+ * Previous-previous and next-next capture lists from untouched DOM
  */
 export function wrapWithNeighbours(firstRoot: HTMLElement | undefined, lastRoot: HTMLElement | undefined) {
     return wrapCursorPosition(
-        firstRoot?.previousElementSibling ?? firstRoot,
-        lastRoot?.nextElementSibling ?? lastRoot
+        firstRoot?.previousElementSibling?.previousElementSibling ?? firstRoot?.previousElementSibling ?? firstRoot,
+        lastRoot?.nextElementSibling?.nextElementSibling ?? lastRoot?.nextElementSibling ?? lastRoot
     );
 }
 

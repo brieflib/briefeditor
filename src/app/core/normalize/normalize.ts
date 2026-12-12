@@ -1,7 +1,7 @@
 import {
-    BackspaceBlockAction,
     backspaceBlockNew,
     collapseLeaves,
+    CollapsedLeaves,
     DeleteBlockAction,
     deleteBlockNew,
     extractFirstLevel,
@@ -55,7 +55,6 @@ import {getFirstSelectedRoot, getSelectedBlock, getSelectedBlocks, getSelectedRo
 import {getNextListWrapper, getPreviousListWrapper} from "@/core/list/util/list-util";
 import {Attributes} from "@/core/command/type/command";
 import {Carrier} from "@/core/carrier/carrier";
-import {Display, isSchemaContain} from "@/core/normalize/type/schema";
 import {isAtLineEnd, isAtLineStart} from "@/core/cursor/cursor";
 
 export class Normalizer {
@@ -234,20 +233,14 @@ export class Normalizer {
         cursorPosition = whenCursorSpansElements(this.contentEditable, cursorPosition);
         cursorPosition = anchorEmptyItemCursor(cursorPosition);
 
-        if (isCollapsed(cursorPosition) && isAtLineStart(this.contentEditable, cursorPosition.startContainer, cursorPosition.startOffset)) {
+        const isLineStart = isCollapsed(cursorPosition) &&
+            isAtLineStart(this.contentEditable, cursorPosition.startContainer, cursorPosition.startOffset);
+
+        if (isLineStart) {
+            // Delegates to List's merge
             const listCursor = mergePreviousListItem(this.contentEditable, cursorPosition);
             if (listCursor) {
                 return listCursor;
-            }
-
-            const blockResult = backspaceBlockNew(this.contentEditable, cursorPosition);
-            switch (blockResult.action) {
-                case BackspaceBlockAction.Cursor:
-                    return this.joinAdjacentLists(blockResult.cursorPosition);
-                case BackspaceBlockAction.Merge:
-                    return this.mergeBlocks(cursorPosition);
-                case BackspaceBlockAction.Fallthrough:
-                    break;
             }
         }
 
@@ -273,34 +266,21 @@ export class Normalizer {
         }
 
         const current = getRootElement(this.contentEditable, cursorPosition.endContainer);
-        const involved = wrapCursorPosition(current.previousElementSibling ?? current, current.nextElementSibling ?? current);
+        const involved = wrapWithNeighbours(current, current);
         if (!involved) {
             return cursorPosition;
         }
 
         const fragment = extractContents(involved);
-        const normalized = normalizeBackspaceNew(this.contentEditable, fragment, cursorPosition);
+        let normalized: CollapsedLeaves;
+        if (isLineStart) {
+            normalized = backspaceBlockNew(this.contentEditable, fragment, cursorPosition);
+        } else {
+            normalized = normalizeBackspaceNew(this.contentEditable, fragment, cursorPosition);
+        }
         insertNode(involved, normalized.node);
 
         return getNormalizedCursorPosition(normalized);
-    }
-
-    /**
-     * Joins two same-type list wrappers left side by side after Backspace removed the line between them, and returns
-     * the resulting cursor. A cursor outside such a pair is returned unchanged.
-     */
-    private joinAdjacentLists(cursorPosition: CursorPosition): CursorPosition {
-        const current = getRootElement(this.contentEditable, cursorPosition.endContainer);
-        const previous = current.previousElementSibling;
-        if (!previous ||
-            !isSchemaContain(current, [Display.ListWrapper]) ||
-            !isSchemaContain(previous, [Display.ListWrapper]) ||
-            previous.nodeName !== current.nodeName) {
-            return cursorPosition;
-        }
-
-        const acrossLists = getCursorPositionFrom(previous, 0, current, current.childNodes.length);
-        return this.mergeBlocks(acrossLists) ?? cursorPosition;
     }
 }
 
