@@ -8,7 +8,6 @@ import {
     filterLeafParents,
     getInvolvedCursorPosition,
     getLeafNodes,
-    getMergeTarget,
     getNormalizedCursorPosition,
     maybeInsertCarrier,
     mergeNextListItem,
@@ -28,7 +27,6 @@ import {
 import {
     addPlaceholder,
     ensureEditorContent,
-    getElement,
     getRootElement,
     isOnlySelfClose
 } from "@/core/shared/element-util";
@@ -58,7 +56,7 @@ import {getNextListWrapper, getPreviousListWrapper} from "@/core/list/util/list-
 import {Attributes} from "@/core/command/type/command";
 import {Carrier} from "@/core/carrier/carrier";
 import {Display, isSchemaContain} from "@/core/normalize/type/schema";
-import {isAtLineEnd, isAtLineStart, isCursorAtStartOfBlock} from "@/core/cursor/cursor";
+import {isAtLineEnd, isAtLineStart} from "@/core/cursor/cursor";
 
 export class Normalizer {
     private readonly contentEditable: HTMLElement;
@@ -161,45 +159,14 @@ export class Normalizer {
      */
     public mergeBlocks(cursorPosition = getCursorPosition(),
                        direction = Direction.Previous): CursorPosition | undefined {
-        let firstRoot = getRootElement(this.contentEditable, cursorPosition.startContainer);
-        let lastRoot = getRootElement(this.contentEditable, cursorPosition.endContainer);
-
-        let isBoundaryBackspace = false;
-        if (direction === Direction.Previous) {
-            isBoundaryBackspace = isCollapsed(cursorPosition) && isCursorAtStartOfBlock(this.contentEditable, cursorPosition);
-            const previousRoot = lastRoot.previousElementSibling;
-            if (isBoundaryBackspace && previousRoot instanceof HTMLElement) {
-                firstRoot = previousRoot;
-            }
-        } else {
-            const nextRoot = firstRoot.nextElementSibling;
-            if (!nextRoot) {
-                return cursorPosition;
-            }
-            lastRoot = nextRoot as HTMLElement;
-        }
-
-        let firstBlock: HTMLElement | null;
-        let lastBlock: HTMLElement | null;
-        if (direction === Direction.Previous) {
-            firstBlock = getMergeTarget(this.contentEditable, firstRoot, isBoundaryBackspace);
-            lastBlock = getElement(this.contentEditable, cursorPosition.endContainer, [Display.FirstLevel, Display.List]);
-        } else {
-            firstBlock = getElement(this.contentEditable, cursorPosition.startContainer, [Display.FirstLevel, Display.List]);
-            lastBlock = getElement(this.contentEditable, lastRoot, [Display.FirstLevel, Display.List]);
-        }
-
-        if (!firstBlock || !lastBlock) {
-            return cursorPosition;
-        }
-
-        const wrappedCursorPosition = wrapWithNeighbours(firstRoot, lastRoot);
+        const blocks = getSelectedBlocks(this.contentEditable, cursorPosition);
+        const wrappedCursorPosition = wrapWithNeighbours(blocks.at(0), blocks.at(-1));
         if (!wrappedCursorPosition) {
             return cursorPosition;
         }
 
         const fragment = extractContents(wrappedCursorPosition);
-        const normalized = normalizeMergeNew(this.contentEditable, fragment, firstBlock, lastBlock, cursorPosition);
+        const normalized = normalizeMergeNew(this.contentEditable, fragment, cursorPosition, direction);
         insertNode(wrappedCursorPosition, normalized.node);
 
         return getNormalizedCursorPosition(normalized);

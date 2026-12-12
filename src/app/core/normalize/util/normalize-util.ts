@@ -1,7 +1,7 @@
 import {Leaf, LeafGroup} from "@/core/normalize/type/leaf";
 import tagHierarchy, {TagHierarchy} from "@/core/normalize/type/tag-hierarchy";
 import {Display, isSchemaContain, isSchemaContainNodeName} from "@/core/normalize/type/schema";
-import {CursorPosition, getCursorPositionFrom} from "@/core/shared/type/cursor-position";
+import {CursorPosition, getCursorPositionFrom, isCollapsed} from "@/core/shared/type/cursor-position";
 import {Direction} from "@/core/shared/type/direction";
 import {
     charLengthAfter,
@@ -9,7 +9,6 @@ import {
     getBlockElement,
     getElement,
     getFirstText,
-    getLastNode,
     getNextNotBlankLeaf,
     getPreviousNotBlankLeaf,
     getRootElement,
@@ -200,31 +199,6 @@ export function mergeEmptyItemIntoPrevious(contentEditable: HTMLElement,
 }
 
 /**
- * The block Backspace merges into. For a boundary Backspace into a list, this is the list's deepest last line;
- * otherwise it is the root block itself.
- */
-export function getMergeTarget(contentEditable: HTMLElement,
-                               firstRoot: HTMLElement,
-                               isBoundaryBackspace: boolean): HTMLElement | null {
-    const firstBlock = getElement(contentEditable, firstRoot, [Display.FirstLevel, Display.List]);
-    if (!isBoundaryBackspace || !isSchemaContain(firstRoot, [Display.ListWrapper])) {
-        return firstBlock;
-    }
-
-    const lastNode = getLastNode(firstRoot);
-    if (!lastNode) {
-        return firstBlock;
-    }
-
-    const lastLine = getElement(contentEditable, lastNode, [Display.FirstLevel, Display.List]);
-    if (lastLine) {
-        return lastLine;
-    }
-
-    return firstBlock;
-}
-
-/**
  * Handles Backspace at the start of a line: a list item merges into the text line above it, while a non-list
  * block removes an empty block or the image block before it, otherwise removes the preceding self-close element.
  *
@@ -303,31 +277,124 @@ function isOtherKindEmptyLine(contentEditable: HTMLElement,
 }
 
 /**
- * Rebuilds a detached fragment into the schema, moving the leaves of `lastBlock` into `firstBlock`. Both blocks
- * must stand in `toNormalize`.
+ * Rebuilds a detached fragment into the schema, moving the leaves of the moving line into the
+ * receiving line chosen by `direction`.
  */
 export function normalizeMergeNew(contentEditable: HTMLElement,
                                   toNormalize: DocumentFragment,
-                                  firstBlock: Node,
-                                  lastBlock: Node,
-                                  cursorPosition: CursorPosition): CollapsedLeaves {
-    // Inside the fragment the chain stops at the fragment, so it holds only the first block and its wrappers
-    const firstBlockLeaf = toLeafWithParents(contentEditable, firstBlock);
-    const firstBlockParents = firstBlockLeaf.getParents();
+                                  cursorPosition: CursorPosition,
+                                  direction = Direction.Previous): CollapsedLeaves {
+    const leaves = getTextNodes(toNormalize)
+        .map(textNode => toLeafWithParents(contentEditable, textNode));
 
-    let leaves = getTextNodes(toNormalize).map(textNode => toLeafWithParents(contentEditable, textNode));
-    // Two empty blocks have no text node to stand for them, so the first block keeps its own chain
-    if (leaves.length === 0) {
-        leaves.push(firstBlockLeaf);
+    const {receivingLine, movingLine} = getMergeLinesNew(contentEditable, leaves, cursorPosition, direction);
+    const receivingLeaf = getCursorLeaf(contentEditable, leaves, receivingLine);
+    const receivingParents = getLineParents(receivingLeaf, receivingLine);
+
+    // Two empty blocks have no text node to stand for them, so the receiving line keeps its own chain
+    let mergeLeaves = leaves;
+    if (mergeLeaves.length === 0) {
+        mergeLeaves = [receivingLeaf];
     }
-    leaves = leaves
-        .map(leaf => mergeLeafParentsNew(firstBlockParents, lastBlock, leaf))
+
+    mergeLeaves = mergeLeaves
+        .map(leaf => mergeLeafParentsNew(receivingParents, movingLine, leaf))
         .map(leaf => divideFirstLevels(leaf))
         .map(leaf => sortLeafParents(leaf))
         .map(leaf => removeSelfCloseInlines(leaf))
         .map(leaf => removeConsecutiveDuplicates(leaf));
 
-    return addPlaceholderIfEmpty(leaves, cursorPosition);
+    return addPlaceholderIfEmpty(mergeLeaves, cursorPosition);
+}
+
+/**
+ * Finds the line that survives the merge and the line whose leaves move into it. A collapsed
+ * caret moves the line on `direction`'s side into the caret's line; a selection moves the line
+ * at the end of the cursor into the line at its start.
+ *
+ * @returns `receivingLine`, which keeps its place, and `movingLine`, whose leaves are re-parented.
+ */
+function getMergeLinesNew(contentEditable: HTMLElement,
+                          leaves: Leaf[],
+                          cursorPosition: CursorPosition,
+                          direction: Direction): { receivingLine: Node; movingLine: Node } {
+    const caretRoot = getCursorRoot(contentEditable, leaves, cursorPosition.endContainer);
+    const caretLine = getCursorLine(cursorPosition.endContainer) ?? cursorPosition.endContainer;
+
+    if (!isCollapsed(cursorPosition)) {
+        return {
+            receivingLine: getCursorRoot(contentEditable, leaves, cursorPosition.startContainer) ??
+                getCursorLine(cursorPosition.startContainer) ?? cursorPosition.startContainer,
+            movingLine: getCursorLine(cursorPosition.endContainer) ?? cursorPosition.endContainer
+        };
+    }
+
+    if (direction === Direction.Next) {
+        const nextRoot = caretRoot?.nextElementSibling;
+        return {
+            receivingLine: caretLine,
+            movingLine: nextRoot ? getCursorLine(nextRoot) ?? nextRoot : caretLine
+        };
+    }
+
+    const previousRoot = caretRoot?.previousElementSibling;
+    return {
+        receivingLine: previousRoot ? getReceivingLine(leaves, previousRoot) ?? caretLine : caretLine,
+        movingLine: caretLine
+    };
+}
+
+/** The root block holding the cursor endpoint, taken from the leaf's own parent chain. */
+function getCursorRoot(contentEditable: HTMLElement, leaves: Leaf[], container: Node): HTMLElement | undefined {
+    const root = getCursorLeaf(contentEditable, leaves, container).getParents().at(0);
+
+    return root instanceof HTMLElement && isSchemaContain(root, [Display.FirstLevel, Display.List]) ? root : undefined;
+}
+
+/** The closest first-level line holding the cursor endpoint. */
+function getCursorLine(container: Node) {
+    let line: Node | null = container;
+    while (line) {
+        if (isSchemaContain(line, [Display.FirstLevel, Display.List])) {
+            return line;
+        }
+
+        line = line.parentElement;
+    }
+
+    return undefined;
+}
+
+/** The line a boundary Backspace merges into: a list's deepest last line, or the root block itself. */
+function getReceivingLine(leaves: Leaf[], root: Node): Node {
+    if (!isSchemaContain(root, [Display.ListWrapper])) {
+        return getCursorLine(root) ?? root;
+    }
+
+    const lastLeaf = leaves.findLast(leaf => leaf.getParents().includes(root));
+
+    return lastLeaf?.getFirstLine() ?? getCursorLine(root) ?? root;
+}
+
+/** The leaf standing at a cursor endpoint: one of the collected leaves, or a chain built from the endpoint itself. */
+function getCursorLeaf(contentEditable: HTMLElement, leaves: Leaf[], container: Node): Leaf {
+    const leaf = leaves.find(item => item.getNode() === container || item.getParents().includes(container));
+    if (leaf) {
+        return leaf;
+    }
+
+    return toLeafWithParents(contentEditable, container);
+}
+
+/** The leaf's parents up to and including `line`, so the moved leaves join the receiving line's own chain. */
+function getLineParents(leaf: Leaf, line: Node) {
+    const parents = leaf.getParents();
+    const lineIndex = parents.indexOf(line);
+    if (lineIndex < 0) {
+        return [line];
+    }
+
+    return parents.slice(0, lineIndex + 1);
 }
 
 /**
@@ -390,18 +457,18 @@ function addPlaceholderBr(leaf: Leaf) {
 }
 
 /**
- * Replaces the leaf's parents up to and including `lastBlock` with `firstBlockParents`, so the leaf collapses into
- * the first block. A leaf outside `lastBlock` is left as is.
+ * Replaces the leaf's parents up to and including `movingLine` with `receivingParents`, so the leaf
+ * collapses into the receiving line. A leaf outside `movingLine` is left as is.
  */
-export function mergeLeafParentsNew(firstBlockParents: Node[], lastBlock: Node, leaf: Leaf) {
+export function mergeLeafParentsNew(receivingParents: Node[], movingLine: Node, leaf: Leaf) {
     const parents = leaf.getParents();
-    const lastBlockIndex = parents.indexOf(lastBlock);
-    if (lastBlockIndex < 0) {
+    const movingIndex = parents.indexOf(movingLine);
+    if (movingIndex < 0) {
         return leaf;
     }
 
-    // The same element instances as the first block's own leaves, so collapseLeavesNew groups them together
-    leaf.setParents([...firstBlockParents, ...parents.slice(lastBlockIndex + 1)]);
+    // The same element instances as the receiving line's own leaves, so collapseLeavesNew groups them together
+    leaf.setParents([...receivingParents, ...parents.slice(movingIndex + 1)]);
 
     return leaf;
 }
