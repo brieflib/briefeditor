@@ -12,13 +12,19 @@ export function handleKeyboardEvent(contentEditable: HTMLElement, command: Comma
         return;
     }
 
+    const normalizer = new Normalizer(contentEditable);
+
     event.preventDefault();
 
     const pressedKey = event.key;
     const isShiftKey = event.shiftKey;
 
     if (pressedKey === "Backspace") {
-        return new Normalizer(contentEditable).backspaceEnsureEditorContent();
+        return normalizer.backspaceEnsureEditorContent();
+    }
+
+    if (pressedKey === "Delete") {
+        return normalizer.deleteEnsureEditorContent();
     }
 
 }

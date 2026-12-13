@@ -29,6 +29,10 @@ export function querySelector(wrapper: HTMLElement, querySelector: string) {
     return wrapper.querySelector(querySelector) as HTMLElement;
 }
 
+export function querySelectorAll(wrapper: HTMLElement,  querySelector: string, index: number) {
+    return wrapper.querySelectorAll(querySelector)[index] as HTMLElement;
+}
+
 /** The first text node under `wrapper` holding exactly `content`. */
 export function getText(wrapper: HTMLElement, content: string) {
     const walker = document.createTreeWalker(wrapper, NodeFilter.SHOW_TEXT);

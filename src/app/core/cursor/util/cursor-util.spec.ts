@@ -1058,7 +1058,7 @@ describe("Deletes range end from a caret on a br", () => {
             <p><br><br></p>
             <p>zero</p>
         `);
-        expectCursor(cursorPosition, getFirstChild(wrapper, "p"), 0);
+        expectCursor(cursorPosition, getLastChild(wrapper, "p"), 0);
     });
 });
 

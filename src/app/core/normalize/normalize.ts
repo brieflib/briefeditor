@@ -194,6 +194,9 @@ export class Normalizer {
     }
 
     private delete(cursorPosition = getCursorPosition()): CursorPosition | undefined {
+        cursorPosition = whenCursorSpansElements(this.contentEditable, cursorPosition);
+        cursorPosition = anchorEmptyItemCursor(cursorPosition);
+
         const isLineEnd = isCollapsed(cursorPosition) &&
             isAtLineEnd(this.contentEditable, cursorPosition.startContainer, cursorPosition.startOffset)
 
@@ -210,7 +213,7 @@ export class Normalizer {
         }
 
         const current = getRootElement(this.contentEditable, cursorPosition.endContainer);
-        const involved = wrapCursorPosition(current.previousElementSibling ?? current, current.nextElementSibling ?? current);
+        const involved = wrapWithNeighbours(current, current);
         if (!involved) {
             return cursorPosition;
         }

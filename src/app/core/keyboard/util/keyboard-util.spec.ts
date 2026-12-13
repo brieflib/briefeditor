@@ -573,13 +573,15 @@ describe("Merge next element", () => {
 
         const cursorPosition = testDelete(wrapper);
         expectHtml(wrapper.innerHTML, `
-            <ul>
+            <ol>
                 <li>first</li>
+            </ol>
+            <ul>
                 <li>second</li>
-            </ul>
+            </ul>            
             <p>third</p>
         `);
-        expectCursor(cursorPosition, getFirstChild(wrapper, "ul li"), 0);
+        expectCursor(cursorPosition, getFirstChild(wrapper, "ol li"), 0);
     });
 
     test("When cursor is at the end should merge empty H1", () => {

@@ -5,7 +5,7 @@ import {
     getFirstChild,
     getLastChild,
     keydown,
-    querySelector,
+    querySelector, querySelectorAll,
     selectRange
 } from "@/core/shared/test-util";
 import {handleKeyboardEvent} from "@/core/keyboard/keyboard";
@@ -919,18 +919,15 @@ describe("Delete", () => {
         const wrapper = createWrapper(`
             <p class="start">zero</p><p class="end">first</p>
         `);
-
         const zero = getFirstChild(wrapper, ".start");
         const first = getFirstChild(wrapper, ".end");
         selectRange(zero, "ze".length, first, "fir".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        handleKeyboardEvent(wrapper, keydown("Delete"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
         expectHtml(wrapper.innerHTML, `
             <p class="start">zest</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zest = getFirstChild(wrapper, ".start");
         expectCursor(cursorPosition, zest, "ze".length);
     });
@@ -945,14 +942,12 @@ describe("Delete", () => {
         const zero = getFirstChild(wrapper, ".start");
         const second = getFirstChild(wrapper, ".end");
         selectRange(zero, "".length, second, "second".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        handleKeyboardEvent(wrapper, keydown("Delete"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
         expectHtml(wrapper.innerHTML, `
-            <ul><li><br></li></ul><p>third</p>
+            <ul><li class="start"><br></li></ul><p>third</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const br = getFirstChild(wrapper, "li");
         expectCursor(cursorPosition, br, "".length);
     });
@@ -965,14 +960,12 @@ describe("Delete", () => {
         const first = getFirstChild(wrapper, ".start");
         const third = getFirstChild(wrapper, ".end");
         selectRange(first, "".length, third, "third".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        handleKeyboardEvent(wrapper, keydown("Delete"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
         expectHtml(wrapper.innerHTML, `
-            <p>zero</p><ul><li><br></li></ul>
+            <p>zero</p><ul><li class="start"><br></li></ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const br = getFirstChild(wrapper, "li");
         expectCursor(cursorPosition, br, "".length);
     });
@@ -985,16 +978,14 @@ describe("Delete", () => {
         const zero = getFirstChild(wrapper, ".start");
         const first = getFirstChild(wrapper, ".end");
         selectRange(zero, "".length, first, "first".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        handleKeyboardEvent(wrapper, keydown("Delete"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
         expectHtml(wrapper.innerHTML, `
-            <ul><li><br></li><li>second</li></ul>
+            <ul><li class="start"><br></li><li>second</li></ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const br = getFirstChild(wrapper, "li");
-        expectCursor(cursorPosition, br, 0);
+        expectCursor(cursorPosition, br, "".length);
     });
 
     test("Press delete when selection covers two whole paragraphs of three", () => {
@@ -1005,14 +996,12 @@ describe("Delete", () => {
         const zero = getFirstChild(wrapper, ".start");
         const first = getFirstChild(wrapper, ".end");
         selectRange(zero, "".length, first, "first".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        handleKeyboardEvent(wrapper, keydown("Delete"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
         expectHtml(wrapper.innerHTML, `
             <p class="start"><br></p><p>second</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const br = getFirstChild(wrapper, ".start");
         expectCursor(cursorPosition, br, "".length);
     });
@@ -1024,17 +1013,16 @@ describe("Delete", () => {
 
         const br = getFirstChild(wrapper, ".start");
         selectRange(br, "".length, br, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        handleKeyboardEvent(wrapper, keydown("Delete"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
         expectHtml(wrapper.innerHTML, `
             <p>zero</p><p><br></p><p><br></p><p>first</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
-        const first = getFirstChild(wrapper, "p:nth-child(4)");
-        expectCursor(cursorPosition, first, "".length);
+        const previousBr = getFirstChild(wrapper, "p:nth-child(3)");
+        expectCursor(cursorPosition, previousBr, "".length);
     });
+
     test("Press delete in the middle of text", () => {
         const wrapper = createWrapper(`
             <p class="start">zero</p>
@@ -1042,14 +1030,12 @@ describe("Delete", () => {
 
         const zero = getFirstChild(wrapper, ".start");
         selectRange(zero, "ze".length, zero, "ze".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        handleKeyboardEvent(wrapper, keydown("Delete"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
         expectHtml(wrapper.innerHTML, `
             <p class="start">zeo</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zeo = getFirstChild(wrapper, ".start");
         expectCursor(cursorPosition, zeo, "ze".length);
     });
@@ -1061,14 +1047,12 @@ describe("Delete", () => {
 
         const zero = getFirstChild(wrapper, ".start");
         selectRange(zero, "zero".length, zero, "zero".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        handleKeyboardEvent(wrapper, keydown("Delete"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
         expectHtml(wrapper.innerHTML, `
             <p class="start">zerofirst</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zeroFirst = getFirstChild(wrapper, ".start");
         expectCursor(cursorPosition, zeroFirst, "zero".length);
     });
@@ -1079,26 +1063,28 @@ describe("Delete", () => {
                 <li>zero</li>
                 <li>first</li>
                 <li class="start"><br>
-                    <ol><li>second</li></ol>
+                    <ol>
+                        <li>second</li>
+                    </ol>
+                </li>
+            </ol>
+        `);
+        const br = getFirstChild(wrapper, ".start");
+        selectRange(br, "".length, br, "".length);
+
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
+        expectHtml(wrapper.innerHTML, `
+            <ol>
+                <li>zero</li>
+                <li>first
+                    <ol>
+                        <li>second</li>
+                    </ol>
                 </li>
             </ol>
         `);
 
-        const br = getFirstChild(wrapper, ".start");
-        selectRange(br, 0, br, 0);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
-
-        handleKeyboardEvent(wrapper, keydown("Delete"));
-        expectHtml(wrapper.innerHTML, `
-            <ol>
-                <li>zero</li>
-                <li>first</li>
-                <li>second</li>
-            </ol>
-        `);
-
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
-        const second = getFirstChild(wrapper, "ol li:last-child");
+        const second = querySelectorAll(wrapper, "li", 2).firstChild;
         expectCursor(cursorPosition, second, "".length);
     });
 
@@ -1115,17 +1101,15 @@ describe("Delete", () => {
 
         const br = getFirstChild(wrapper, ".start");
         selectRange(br, "".length, br, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        handleKeyboardEvent(wrapper, keydown("Delete"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
         expectHtml(wrapper.innerHTML, `
-            <ul>
+            <ol>
                 <li>zero</li>
-            </ul>
+            </ol>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
-        const zero = getFirstChild(wrapper, "ul li");
+        const zero = getFirstChild(wrapper, "ol li");
         expectCursor(cursorPosition, zero, "".length);
     });
 
@@ -1143,19 +1127,55 @@ describe("Delete", () => {
 
         const br = getFirstChild(wrapper, ".start");
         selectRange(br, "".length, br, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        handleKeyboardEvent(wrapper, keydown("Delete"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
         expectHtml(wrapper.innerHTML, `
             <ol>
-                <li>zero</li>
-                <li>first</li>
+                <li>zero
+                    <ul>
+                        <li>first</li>
+                    </ul>
+                </li>
             </ol>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
-        const first = getFirstChild(wrapper, "ol li:last-child");
+        const first = getFirstChild(wrapper, "ul li:last-child");
         expectCursor(cursorPosition, first, "".length);
+    });
+
+    test("Should merge lists of different types when pressing delete before br with preceding li 2", () => {
+        const wrapper = createWrapper(`
+            <ol>
+                <li>zero</li>
+                <li>first
+                    <ol>
+                        <li class="start"><br>
+                            <ul>
+                                <li>second</li>
+                            </ul>
+                        </li>
+                    </ol>
+                </li>
+            </ol>
+        `);
+
+        const br = getFirstChild(wrapper, ".start");
+        selectRange(br, "".length, br, "".length);
+
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
+        expectHtml(wrapper.innerHTML, `
+            <ol>
+                <li>zero</li>
+                <li>first
+                    <ul>
+                        <li>second</li>
+                    </ul>
+                </li>
+            </ol>
+        `);
+
+        const second = getFirstChild(wrapper, "ul li:last-child");
+        expectCursor(cursorPosition, second, "".length);
     });
 
     test("Should merge lists of the same types when pressing delete before nested br", () => {
@@ -1173,23 +1193,24 @@ describe("Delete", () => {
 
         const li = querySelector(wrapper, ".start");
         selectRange(li, "".length, li, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        handleKeyboardEvent(wrapper, keydown("Delete"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
         expectHtml(wrapper.innerHTML, `
             <ol>
-                <li>zero</li>
-                <li>first</li>
+                <li>zero
+                    <ol>
+                        <li>first</li>
+                    </ol>
+                </li>
                 <li>second</li>
             </ol>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
-        const first = getFirstChild(wrapper, "li + li");
+        const first = querySelectorAll(wrapper, "li", 1).firstChild;
         expectCursor(cursorPosition, first, "".length);
     });
 
-    test("Should merge lists of the same types when pressing delete before nested br 2", () => {
+    test("Should merge nested lists of the same types when pressing delete before nested br", () => {
         const wrapper = createWrapper(`
             <ol>
                 <li>zero
@@ -1203,22 +1224,17 @@ describe("Delete", () => {
 
         const li = querySelector(wrapper, ".start");
         selectRange(li, "".length, li, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        handleKeyboardEvent(wrapper, keydown("Delete"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
         expectHtml(wrapper.innerHTML, `
             <ol>
-                <li>zero
-                    <ol>
-                        <li>first</li>
-                    </ol>
-                </li>
+                <li>zero</li>
+                <li>first</li>
             </ol>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
-        const first = getFirstChild(wrapper, "ol ol li");
-        expectCursor(cursorPosition, first, "".length);
+        const zero = getFirstChild(wrapper, "ol li");
+        expectCursor(cursorPosition, zero, "zero".length);
     });
 
     test("Delete over the text of an item holding a nested list leaves the placeholder above the list", () => {
@@ -1235,9 +1251,8 @@ describe("Delete", () => {
 
         const first = getFirstChild(wrapper, ".start");
         selectRange(first, "".length, first, "first".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        handleKeyboardEvent(wrapper, keydown("Delete"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
         expectHtml(wrapper.innerHTML, `
             <ol>
                 <li>zero</li>
@@ -1249,7 +1264,6 @@ describe("Delete", () => {
             </ol>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const br = getFirstChild(wrapper, ".start");
         expectCursor(cursorPosition, br, "".length);
     });
@@ -1261,12 +1275,10 @@ describe("Delete", () => {
 
         const zero = getFirstChild(wrapper, ".start");
         selectRange(zero, "zero".length, zero, "zero".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        handleKeyboardEvent(wrapper, keydown("Delete"));
-        expectHtml(wrapper.innerHTML, `<p>zero</p><p>first</p>`);
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
+        expectHtml(wrapper.innerHTML, `<p class="start">zero</p><p>first</p>`);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const firstZero = getFirstChild(wrapper, "p");
         expectCursor(cursorPosition, firstZero, "zero".length);
     });
@@ -1276,12 +1288,10 @@ describe("Delete", () => {
 
         const br = getFirstChild(wrapper, ".start");
         selectRange(br, "".length, br, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        handleKeyboardEvent(wrapper, keydown("Delete"));
-        expectHtml(wrapper.innerHTML, `<p><br></p><p>first</p>`);
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
+        expectHtml(wrapper.innerHTML, `<p class="start"><br></p><p>first</p>`);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const firstBr = getFirstChild(wrapper, "p");
         expectCursor(cursorPosition, firstBr, "".length);
     });
@@ -1290,60 +1300,48 @@ describe("Delete", () => {
     // wrappers standing side by side; the run has to be rebuilt as one for them to join.
     test("Delete in the empty line between two lists joins them", () => {
         const wrapper = createWrapper(`<ul><li>zero</li></ul><p class="start"><br></p><ul><li>first</li></ul>`);
-
         const br = getFirstChild(wrapper, ".start");
         selectRange(br, "".length, br, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        handleKeyboardEvent(wrapper, keydown("Delete"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
         expectHtml(wrapper.innerHTML, `<ul><li>zero</li><li>first</li></ul>`);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zero = getFirstChild(wrapper, "li");
         expectCursor(cursorPosition, zero, "zero".length);
     });
 
     test("Delete at the end of the list above the empty line joins them", () => {
         const wrapper = createWrapper(`<ul><li class="start">zero</li></ul><p><br></p><ul><li>first</li></ul>`);
-
         const zero = getFirstChild(wrapper, ".start");
         selectRange(zero, "zero".length, zero, "zero".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        handleKeyboardEvent(wrapper, keydown("Delete"));
-        expectHtml(wrapper.innerHTML, `<ul><li>zero</li><li>first</li></ul>`);
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
+        expectHtml(wrapper.innerHTML, `<ul><li class="start">zero</li><li>first</li></ul>`);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const joinedZero = getFirstChild(wrapper, "li");
         expectCursor(cursorPosition, joinedZero, "zero".length);
     });
 
     test("Should leave lists of different types apart when the line between them goes", () => {
         const wrapper = createWrapper(`<ul><li>zero</li></ul><p class="start"><br></p><ol><li>first</li></ol>`);
-
         const br = getFirstChild(wrapper, ".start");
         selectRange(br, "".length, br, "".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        handleKeyboardEvent(wrapper, keydown("Delete"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
         expectHtml(wrapper.innerHTML, `<ul><li>zero</li></ul><ol><li>first</li></ol>`);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const zero = getFirstChild(wrapper, "li");
         expectCursor(cursorPosition, zero, "zero".length);
     });
 
     test("Should leave the lists a line still stands between apart", () => {
         const wrapper = createWrapper(`<ul><li>zero</li></ul><p class="start">first</p><ul><li>second</li></ul>`);
-
         const first = getFirstChild(wrapper, ".start");
         selectRange(first, "firs".length, first, "firs".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("Delete"));
 
-        handleKeyboardEvent(wrapper, keydown("Delete"));
+        const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
         expectHtml(wrapper.innerHTML, `<ul><li>zero</li></ul><p class="start">firs</p><ul><li>second</li></ul>`);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         const firs = getFirstChild(wrapper, ".start");
         expectCursor(cursorPosition, firs, "firs".length);
     });
@@ -1665,7 +1663,7 @@ describe("Backspace", () => {
             </ol>
         `);
 
-        const nestedFirst = getFirstChild(wrapper, "ol ol li");
+        const nestedFirst = getFirstChild(wrapper, ".start");
         expectCursor(cursorPosition, nestedFirst, "".length);
     });
 

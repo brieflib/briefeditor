@@ -217,7 +217,6 @@ export function rebuildList(root: HTMLElement, lists: ListClass[], cursorPositio
 export function mergeItems(contentEditable: HTMLElement,
                            firstLine: HTMLElement,
                            lastLine: HTMLElement,
-                           direction: Direction,
                            cursorPosition = getCursorPosition()) {
     const firstBlock = getBlockElement(contentEditable, firstLine);
     const lastBlock = getBlockElement(contentEditable, lastLine);
@@ -227,19 +226,11 @@ export function mergeItems(contentEditable: HTMLElement,
         cursorPosition = mergeLineIntoPrevious(contentEditable, firstLine, lastLine, cursorPosition);
     }
 
-    const isFirstLineEmpty = isListEmpty(firstLine);
     const firstLists = parseList(firstBlock);
     const lastLists = isSameRun ? firstLists : parseList(lastBlock);
 
     const firstIndex = firstLists.findIndex(list => list.selected);
     const lastIndex = lastLists.findIndex(list => list.selected);
-
-    // Delete from an empty line lets the line taking its place keep its list type.
-    const emptyLine = firstLists[firstIndex];
-    const replacedLine = firstLists[firstIndex + 1];
-    if (direction === Direction.Next && isFirstLineEmpty && emptyLine && replacedLine) {
-        replacedLine.listWrapper = emptyLine.listWrapper;
-    }
 
     const merged = [...firstLists.slice(0, firstIndex + 1), ...lastLists.slice(lastIndex + 1)];
     const normalized = normalizeLists(merged);
@@ -271,6 +262,11 @@ function mergeLineIntoPrevious(contentEditable: HTMLElement,
         const lastText = getLastOwnText(firstLine);
         const offset = lastText.textContent?.length ?? 0;
         return getCursorPositionFrom(lastText, offset, lastText, offset);
+    }
+
+    if (isListEmpty(firstLine) && firstLine.contains(lastLine)) {
+        const firstText = getFirstText(lastLine);
+        return getCursorPositionFrom(firstText, 0, firstText, 0);
     }
 
     const isDeeperLine = countListWrapperParents(contentEditable, firstLine) >

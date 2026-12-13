@@ -130,7 +130,7 @@ export function mergePreviousListItem(contentEditable: HTMLElement, cursorPositi
     const firstLine = getElement(contentEditable, previousLeaf, [Display.List, Display.FirstLevel]);
     if (firstLine && isSchemaContain(firstLine, [Display.List]) && !isOnlySelfClose(lastLine)) {
         removePrecedingElement(contentEditable, cursorPosition);
-        return mergeItems(contentEditable, firstLine, lastLine, Direction.Previous, cursorPosition);
+        return mergeItems(contentEditable, firstLine, lastLine, cursorPosition);
     }
 }
 
@@ -149,7 +149,7 @@ export function mergeNextListItem(contentEditable: HTMLElement, cursorPosition: 
     const lastLine = getElement(contentEditable, nextLeaf, [Display.List, Display.FirstLevel]);
     if (lastLine && isSchemaContain(lastLine, [Display.List]) && !isOnlySelfClose(firstLine)) {
         cursorPosition = removeFollowingElement(contentEditable, cursorPosition);
-        return mergeItems(contentEditable, firstLine, lastLine, Direction.Next, cursorPosition);
+        return mergeItems(contentEditable, firstLine, lastLine, cursorPosition);
     }
 }
 
@@ -198,7 +198,7 @@ export function backspaceBlockNew(contentEditable: HTMLElement,
     if (droppedLine) {
         return collapseBlockLeaves(
             group.withoutLeavesUnder(droppedLine).leaves,
-            getDroppedLineCursor(group, cursorLeaf, previousLeaf, cursorPosition, Direction.Previous)
+            getDroppedLineCursor(group, cursorLeaf, cursorPosition)
         );
     }
 
@@ -232,30 +232,23 @@ function getDroppedCaretLine(group: LeafGroup,
 }
 
 /**
- * The caret left by dropping the empty caret line: at the near edge of the content on `direction`'s side, or at the
- * near edge of the leaf on the other side.
+ * The caret left by dropping the caret's empty line. The caret keeps the place in the text it already held, so it
+ * lands at the end of the leaves above, or at the start of the leaves below when nothing stands above.
  */
 function getDroppedLineCursor(group: LeafGroup,
                               cursorLeaf: Leaf,
-                              neighbourLeaf: Leaf | undefined,
-                              cursorPosition: CursorPosition,
-                              direction: Direction): CursorPosition {
-    if (neighbourLeaf) {
-        return direction === Direction.Previous
-            ? getLeafEndCursor(neighbourLeaf)
-            : getLeafStartCursor(neighbourLeaf);
+                              cursorPosition: CursorPosition): CursorPosition {
+    const previousLeaf = group.getPrevious(cursorLeaf);
+    if (previousLeaf) {
+        return getLeafEndCursor(previousLeaf);
     }
 
-    const otherLeaf = direction === Direction.Previous
-        ? group.getNext(cursorLeaf)
-        : group.getPrevious(cursorLeaf);
-    if (!otherLeaf) {
-        return cursorPosition;
+    const nextLeaf = group.getNext(cursorLeaf);
+    if (nextLeaf) {
+        return getLeafStartCursor(nextLeaf);
     }
 
-    return direction === Direction.Previous
-        ? getLeafStartCursor(otherLeaf)
-        : getLeafEndCursor(otherLeaf);
+    return cursorPosition;
 }
 
 /**
@@ -318,7 +311,7 @@ export function deleteBlockNew(contentEditable: HTMLElement,
     if (droppedLine) {
         return collapseBlockLeaves(
             group.withoutLeavesUnder(droppedLine).leaves,
-            getDroppedLineCursor(group, cursorLeaf, nextLeaf, cursorPosition, Direction.Next)
+            getDroppedLineCursor(group, cursorLeaf, cursorPosition)
         );
     }
 
