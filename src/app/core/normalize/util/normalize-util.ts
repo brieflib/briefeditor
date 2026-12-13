@@ -11,13 +11,10 @@ import {
     getFirstText,
     getNextNotBlankLeaf,
     getPreviousNotBlankLeaf,
-    getRootElement,
-    hasLoneSelfClose,
     hasSelfCloseDescendant,
     imageBlockClass,
     imageSizeClasses,
     isOnlySelfClose,
-    removeCurrentEmptyBlock,
     removeFollowingElement,
     removePrecedingElement
 } from "@/core/shared/element-util";
@@ -41,17 +38,6 @@ export interface CollapsedLeaves {
     readonly end: LeafPosition | undefined;
 }
 
-export enum DeleteBlockAction {
-    Cursor,
-    Merge,
-    Fallthrough,
-}
-
-export type DeleteBlockResult =
-    | { action: DeleteBlockAction.Cursor; cursorPosition: CursorPosition }
-    | { action: DeleteBlockAction.Merge }
-    | { action: DeleteBlockAction.Fallthrough };
-
 /**
  * Rebuilds a detached fragment into the schema: every leaf is read with the tags that stood
  * over it, any of `tagsToRemove` is dropped, the rest are ordered by the tag hierarchy with
@@ -63,14 +49,19 @@ export type DeleteBlockResult =
 export function normalizeNew(contentEditable: Node,
                              block: DocumentFragment,
                              cursorPosition: CursorPosition): CollapsedLeaves {
-    const leaves = getTextNodes(block)
-        .map(textNode => toLeafWithParents(contentEditable, textNode))
+    const leaves = normalizeLeavesNew(getTextNodes(block)
+        .map(textNode => toLeafWithParents(contentEditable, textNode)));
+
+    return collapseLeavesNew(leaves, cursorPosition);
+}
+
+/** Rebuilds every leaf into the schema, in one mapper pass per rule. */
+function normalizeLeavesNew(leaves: Leaf[]) {
+    return leaves
         .map(leaf => divideFirstLevels(leaf))
         .map(leaf => sortLeafParents(leaf))
         .map(leaf => removeSelfCloseInlines(leaf))
         .map(leaf => removeConsecutiveDuplicates(leaf));
-
-    return collapseLeavesNew(leaves, cursorPosition);
 }
 
 /**
@@ -202,44 +193,74 @@ export function backspaceBlockNew(contentEditable: HTMLElement,
     const caretLine = cursorLeaf.getFirstLine();
     const previousLeaf = group.getPrevious(cursorLeaf);
 
-    // An empty line at the caret goes when the line above holds content, the caret landing at the end of it.
-    if (group.isOnlySelfClose(caretLine) && previousLeaf && group.hasContent(previousLeaf.getFirstLine())) {
-        return collapseLeavesNew(
-            group.withoutLeavesUnder(caretLine).withoutEmptyText().leaves,
-            getLeafEndCursor(previousLeaf)
+    // An empty line at the caret goes when the line above holds content or there is none above it.
+    const droppedLine = getDroppedCaretLine(group, caretLine, previousLeaf);
+    if (droppedLine) {
+        return collapseBlockLeaves(
+            group.withoutLeavesUnder(droppedLine).leaves,
+            getDroppedLineCursor(group, cursorLeaf, previousLeaf, cursorPosition)
         );
-    }
-
-    // With nothing above it, the empty line goes and the caret lands on the next leaf.
-    if (group.isOnlySelfClose(caretLine) && !previousLeaf) {
-        const nextLeaf = group.getNext(cursorLeaf);
-        if (nextLeaf) {
-            return collapseLeavesNew(
-                group.withoutLeavesUnder(caretLine).withoutEmptyText().leaves,
-                getLeafStartCursor(nextLeaf)
-            );
-        }
-
-        return collapseLeavesNew(group.withoutLeavesUnder(caretLine).withoutEmptyText().leaves, cursorPosition);
     }
 
     // Remove the self-close tag before the caret, the way backspaceCharacterNew removes the character before it.
     const {cursorPosition: cursor, removedLeaf} = backspaceBrNew(group, cursorPosition);
-    if (!removedLeaf) {
-        return normalizeMergeLeavesNew(contentEditable, group.leaves, cursorPosition, Direction.Previous);
-    }
 
     // The line the removed tag closed is gone, or is still an empty line of another kind: Backspace ends there.
-    const removedLine = removedLeaf.getFirstLine();
-    if (group.getLineLeaves(removedLine).length === 0) {
-        return collapseLeavesNew(group.withoutEmptyText().leaves, cursor);
-    }
-
-    if (removedLine?.nodeName !== caretLine?.nodeName && group.isOnlySelfClose(removedLine)) {
-        return collapseLeavesNew(group.withoutEmptyText().leaves, cursor);
+    if (removedLeaf && endsBlockEdit(group, removedLeaf, caretLine)) {
+        return collapseBlockLeaves(group.leaves, cursor);
     }
 
     return normalizeMergeLeavesNew(contentEditable, group.leaves, cursorPosition, Direction.Previous);
+}
+
+/**
+ * The line an empty caret line is dropped in favour of, or undefined when the caret's line keeps standing.
+ * A line holding only self-close tags goes when the line before it holds content, or when there is none.
+ */
+function getDroppedCaretLine(group: LeafGroup,
+                             caretLine: Node | undefined,
+                             previousLeaf: Leaf | undefined) {
+    if (!group.isOnlySelfClose(caretLine)) {
+        return;
+    }
+
+    if (!previousLeaf) {
+        return caretLine;
+    }
+
+    return group.hasContent(previousLeaf.getFirstLine()) ? caretLine : undefined;
+}
+
+/** The caret left by dropping the empty caret line: at the end of the content above, or at the start of the next leaf. */
+function getDroppedLineCursor(group: LeafGroup,
+                              cursorLeaf: Leaf,
+                              previousLeaf: Leaf | undefined,
+                              cursorPosition: CursorPosition): CursorPosition {
+    if (previousLeaf && group.hasContent(previousLeaf.getFirstLine())) {
+        return getLeafEndCursor(previousLeaf);
+    }
+
+    const nextLeaf = group.getNext(cursorLeaf);
+
+    return nextLeaf ? getLeafStartCursor(nextLeaf) : cursorPosition;
+}
+
+/**
+ * Whether the edit ends with the removed self-close tag: the line it closed is gone, or is now an empty line
+ * of another kind than the caret's.
+ */
+function endsBlockEdit(group: LeafGroup, removedLeaf: Leaf, caretLine: Node | undefined) {
+    const removedLine = removedLeaf.getFirstLine();
+    if (group.getLineLeaves(removedLine).length === 0) {
+        return true;
+    }
+
+    return removedLine?.nodeName !== caretLine?.nodeName && group.isOnlySelfClose(removedLine);
+}
+
+/** Rebuilds the leaves into the schema, dropping the text leaves the edit emptied, with the cursor mapped through. */
+function collapseBlockLeaves(leaves: Leaf[], cursorPosition: CursorPosition): CollapsedLeaves {
+    return collapseLeavesNew(removeEmptyTextLeaves(normalizeLeavesNew(leaves)), cursorPosition);
 }
 
 /**
@@ -277,33 +298,27 @@ export function deleteBlockNew(contentEditable: HTMLElement,
 
     const cursorLeaf = getCursorLeaf(contentEditable, group.leaves, cursorPosition.startContainer);
     const caretLine = cursorLeaf.getFirstLine();
-    const previousLeaf = group.getPrevious(cursorLeaf);
     const nextLeaf = group.getNext(cursorLeaf);
-    const previousLine = previousLeaf?.getFirstLine();
-    const nextLine = nextLeaf?.getFirstLine();
 
-    const hasPreviousLine = !!previousLeaf && previousLine !== caretLine;
-    const hasNextLine = !!nextLeaf && nextLine !== caretLine;
-
-    // An empty line at the caret goes when a line beside it exists, the caret landing at the end of the line
-    // above, on the line break of the empty line above, or at the start of the line below when none stands above.
-    if (group.isOnlySelfClose(caretLine) && (hasPreviousLine || hasNextLine)) {
-        let cursor = cursorPosition;
-        if (hasPreviousLine && previousLeaf && previousLine) {
-            const firstPreviousLeaf = group.getLineLeaves(previousLine)[0];
-            if (firstPreviousLeaf && group.isOnlySelfClose(previousLine)) {
-                cursor = getLeafStartCursor(firstPreviousLeaf);
-            } else {
-                cursor = getLeafEndCursor(previousLeaf);
-            }
-        } else if (nextLeaf) {
-            cursor = getLeafStartCursor(nextLeaf);
-        }
-
+    // An empty line at the caret goes when the line below holds content, the caret landing at the start of it.
+    if (group.isOnlySelfClose(caretLine) && nextLeaf && group.hasContent(nextLeaf.getFirstLine())) {
         return collapseLeavesNew(
             group.withoutLeavesUnder(caretLine).withoutEmptyText().leaves,
-            cursor
+            getLeafStartCursor(nextLeaf)
         );
+    }
+
+    // With nothing below it, the empty line goes and the caret lands on the previous leaf.
+    if (group.isOnlySelfClose(caretLine) && !nextLeaf) {
+        const previousLeaf = group.getPrevious(cursorLeaf);
+        if (previousLeaf) {
+            return collapseLeavesNew(
+                group.withoutLeavesUnder(caretLine).withoutEmptyText().leaves,
+                getLeafEndCursor(previousLeaf)
+            );
+        }
+
+        return collapseLeavesNew(group.withoutLeavesUnder(caretLine).withoutEmptyText().leaves, cursorPosition);
     }
 
     // Remove the self-close tag after the caret, the way deleteCharacterNew removes the character after it.
@@ -369,17 +384,6 @@ export function getNormalizedCursorPosition(normalized: CollapsedLeaves) {
         : undefined;
 }
 
-/** Whether `block` is an empty line of another kind than `caretBlock`: Backspace removes one of its brs, not the block after it. */
-function isOtherKindEmptyLine(contentEditable: HTMLElement,
-                              cursorPosition: CursorPosition) {
-    const caretBlock = getRootElement(contentEditable, cursorPosition.endContainer);
-    const block = caretBlock.previousElementSibling as HTMLElement | null;
-
-    return !!block && block.nodeName !== caretBlock.nodeName &&
-        block.hasChildNodes() &&
-        Array.from(block.childNodes).every(child => isSchemaContain(child, [Display.SelfClose]));
-}
-
 /**
  * Rebuilds a detached fragment into the schema, moving the leaves of the moving line into the
  * receiving line chosen by `direction`.
@@ -412,14 +416,9 @@ export function normalizeMergeLeavesNew(contentEditable: HTMLElement,
         mergeLeaves = [receivingLeaf];
     }
 
-    mergeLeaves = mergeLeaves
-        .map(leaf => mergeLeafParentsNew(receivingParents, movingLine, leaf))
-        .map(leaf => divideFirstLevels(leaf))
-        .map(leaf => sortLeafParents(leaf))
-        .map(leaf => removeSelfCloseInlines(leaf))
-        .map(leaf => removeConsecutiveDuplicates(leaf));
+    mergeLeaves = mergeLeaves.map(leaf => mergeLeafParentsNew(receivingParents, movingLine, leaf));
 
-    return addPlaceholderIfEmpty(mergeLeaves, cursorPosition);
+    return addPlaceholderIfEmpty(normalizeLeavesNew(mergeLeaves), cursorPosition);
 }
 
 /**
@@ -448,7 +447,7 @@ function getMergeLinesNew(contentEditable: HTMLElement,
         const nextRoot = caretRoot?.nextElementSibling;
         return {
             receivingLine: caretLine,
-            movingLine: nextRoot ? getCursorLine(nextRoot) ?? nextRoot : caretLine
+            movingLine: nextRoot ? getMovingLine(leaves, nextRoot) ?? caretLine : caretLine
         };
     }
 
@@ -489,6 +488,21 @@ function getReceivingLine(leaves: Leaf[], root: Node): Node {
     const lastLeaf = leaves.findLast(leaf => leaf.getParents().includes(root));
 
     return lastLeaf?.getFirstLine() ?? getCursorLine(root) ?? root;
+}
+
+/**
+ * The line a boundary Delete merges from: a list's first line, or the next root block itself. Taking the
+ * wrapper as the moving line would carry the item below it into the receiving line, nesting an item in a
+ * block that can't hold one.
+ */
+function getMovingLine(leaves: Leaf[], root: Node): Node {
+    if (!isSchemaContain(root, [Display.ListWrapper])) {
+        return getCursorLine(root) ?? root;
+    }
+
+    const firstLeaf = leaves.find(leaf => leaf.getParents().includes(root));
+
+    return firstLeaf?.getFirstLine() ?? getCursorLine(root) ?? root;
 }
 
 /** The leaf standing at a cursor endpoint: one of the collected leaves, or a chain built from the endpoint itself. */
