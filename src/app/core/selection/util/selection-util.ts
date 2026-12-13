@@ -30,7 +30,7 @@ export function getSelectedLeaves(findTill: HTMLElement, cursorPosition: CursorP
     }
 
     const textNodes: Node[] = [];
-    let current: Node | null = cursorPosition.startContainer;
+    let current: Node | undefined = cursorPosition.startContainer;
 
     while (current) {
         if (!current.firstChild) {
@@ -48,10 +48,11 @@ export function getSelectedLeaves(findTill: HTMLElement, cursorPosition: CursorP
     return textNodes;
 }
 
-function firstChildOrNextNode(findTill: HTMLElement, node: Node): Node | null {
+function firstChildOrNextNode(findTill: HTMLElement, node: Node): Node | undefined {
     if (node.firstChild) {
         return node.firstChild;
     }
+
     return getNextNode(findTill, node);
 }
 

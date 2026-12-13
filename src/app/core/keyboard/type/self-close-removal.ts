@@ -3,11 +3,11 @@ export class SelfCloseRemoval {
     /** The self-close tag to remove. */
     readonly node: Node;
     /** The line the node stands in, read while the node is still there. */
-    readonly line: HTMLElement | null;
+    readonly line: HTMLElement | undefined;
     /** Whether the line stays once it is emptied, so the caret's line is merged into it. */
     readonly isLineKept: boolean;
 
-    constructor(node: Node, line: HTMLElement | null, isLineKept: boolean) {
+    constructor(node: Node, line: HTMLElement | undefined, isLineKept: boolean) {
         this.node = node;
         this.line = line;
         this.isLineKept = isLineKept;

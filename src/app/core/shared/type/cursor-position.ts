@@ -1,5 +1,5 @@
 import {getRange} from "@/core/shared/range-util";
-import {getElement, getFirstText, getLastNode, getLastText} from "@/core/shared/element-util";
+import {getElement, getFirstText, getLastChild, getLastText} from "@/core/shared/element-util";
 import {getSelectedBlocks} from "@/core/selection/selection";
 import {anchorCursorOnLeaf, collapseLeaves, getLeafNodes, setLeafParents} from "@/core/normalize/util/normalize-util";
 import {getSelectedLeaves} from "@/core/selection/util/selection-util";
@@ -67,7 +67,7 @@ export function whenCursorSpansElements(contentEditable: HTMLElement, cursorPosi
         return cursorPosition;
     }
 
-    const previous = getLastNode(child.previousSibling);
+    const previous = getLastChild(child.previousSibling);
     if (!previous) {
         return cursorPosition;
     }

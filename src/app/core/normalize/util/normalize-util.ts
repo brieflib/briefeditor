@@ -9,14 +9,12 @@ import {
     getBlockElement,
     getElement,
     getFirstText,
-    getNextNotBlankLeaf,
-    getPreviousNotBlankLeaf,
+    getNotBlankLeaf,
     hasSelfCloseDescendant,
     imageBlockClass,
     imageSizeClasses,
     isOnlySelfClose,
-    removeFollowingElement,
-    removePrecedingElement
+    removeNeighbourElement
 } from "@/core/shared/element-util";
 import {Carrier} from "@/core/carrier/carrier";
 import {Attributes} from "@/core/command/type/command";
@@ -115,42 +113,37 @@ export function normalizeReplaceBlockNew(contentEditable: Node,
     return collapseLeavesNew(leaves, cursorPosition);
 }
 
-/** Merges the list item at the caret into the item before it when Backspace stands at the item's start. */
-export function mergePreviousListItem(contentEditable: HTMLElement, cursorPosition: CursorPosition): CursorPosition | undefined {
-    const lastLine = getElement(contentEditable, cursorPosition.endContainer, [Display.List]);
-    if (!lastLine) {
+/**
+ * Merges the list items across the caret's boundary: Backspace moves the caret's item into the item before it,
+ * Delete moves the item after it into the caret's item.
+ */
+export function mergeListItem(contentEditable: HTMLElement,
+                              cursorPosition: CursorPosition,
+                              direction: Direction): CursorPosition | undefined {
+    const caretNode = direction === Direction.Previous
+        ? cursorPosition.endContainer
+        : cursorPosition.startContainer;
+    const caretLine = getElement(contentEditable, caretNode, [Display.List]);
+    if (!caretLine) {
         return;
     }
 
-    const previousLeaf = getPreviousNotBlankLeaf(contentEditable, cursorPosition.startContainer);
-    if (!previousLeaf) {
+    const neighbourLeaf = getNotBlankLeaf(contentEditable, cursorPosition.startContainer, direction);
+    if (!neighbourLeaf) {
         return;
     }
 
-    const firstLine = getElement(contentEditable, previousLeaf, [Display.List, Display.FirstLevel]);
-    if (firstLine && isSchemaContain(firstLine, [Display.List]) && !isOnlySelfClose(lastLine)) {
-        removePrecedingElement(contentEditable, cursorPosition);
-        return mergeItems(contentEditable, firstLine, lastLine, cursorPosition);
-    }
-}
-
-/** Merges the list item after the caret into the item at the caret when Delete stands at the item's end. */
-export function mergeNextListItem(contentEditable: HTMLElement, cursorPosition: CursorPosition): CursorPosition | undefined {
-    const firstLine = getElement(contentEditable, cursorPosition.startContainer, [Display.List]);
-    if (!firstLine) {
+    const neighbourLine = getElement(contentEditable, neighbourLeaf, [Display.List, Display.FirstLevel]);
+    if (!neighbourLine || !isSchemaContain(neighbourLine, [Display.List]) || isOnlySelfClose(caretLine)) {
         return;
     }
 
-    const nextLeaf = getNextNotBlankLeaf(contentEditable, cursorPosition.startContainer);
-    if (!nextLeaf) {
-        return;
-    }
+    // The caret's item moves into the previous one on Backspace; the next one moves into the caret's on Delete.
+    const firstLine = direction === Direction.Previous ? neighbourLine : caretLine;
+    const lastLine = direction === Direction.Previous ? caretLine : neighbourLine;
+    const cursor = removeNeighbourElement(contentEditable, cursorPosition, direction);
 
-    const lastLine = getElement(contentEditable, nextLeaf, [Display.List, Display.FirstLevel]);
-    if (lastLine && isSchemaContain(lastLine, [Display.List]) && !isOnlySelfClose(firstLine)) {
-        cursorPosition = removeFollowingElement(contentEditable, cursorPosition);
-        return mergeItems(contentEditable, firstLine, lastLine, cursorPosition);
-    }
+    return mergeItems(contentEditable, firstLine, lastLine, cursor);
 }
 
 /**
@@ -170,7 +163,7 @@ export function mergeEmptyItemIntoPrevious(contentEditable: HTMLElement,
     }
 
     const nestedText = getFirstText(nestedWrapper);
-    const mergedCursor = mergePreviousListItem(contentEditable, cursorPosition);
+    const mergedCursor = mergeListItem(contentEditable, cursorPosition, Direction.Previous);
     if (!mergedCursor) {
         return;
     }
@@ -179,22 +172,26 @@ export function mergeEmptyItemIntoPrevious(contentEditable: HTMLElement,
 }
 
 /**
- * Handles Backspace at the start of a line: removes the self-close tag before the caret, then drops what the
- * removal left empty. Anything still holding content merges the caret's line into the line above it.
+ * Handles Backspace at the start of a line and Delete at the end of one: removes the self-close tag on the edit's
+ * side of the caret, then drops what the removal left empty. Anything still holding content merges the caret's
+ * line into the line on that side.
  */
-export function backspaceBlockNew(contentEditable: HTMLElement,
-                                  toNormalize: DocumentFragment,
-                                  cursorPosition: CursorPosition): CollapsedLeaves {
+export function normalizeBlockBoundaryNew(contentEditable: HTMLElement,
+                                          toNormalize: DocumentFragment,
+                                          cursorPosition: CursorPosition,
+                                          direction: Direction): CollapsedLeaves {
     const leaves = getTextNodes(toNormalize)
         .map(textNode => toLeafWithParents(contentEditable, textNode));
     const group = new LeafGroup(leaves);
 
     const cursorLeaf = getCursorLeaf(contentEditable, group.leaves, cursorPosition.startContainer);
     const caretLine = cursorLeaf.getFirstLine();
-    const previousLeaf = group.getPrevious(cursorLeaf);
+    const neighbourLeaf = direction === Direction.Previous
+        ? group.getPrevious(cursorLeaf)
+        : group.getNext(cursorLeaf);
 
-    // An empty line at the caret goes when the line above holds content or there is none above it.
-    const droppedLine = getDroppedCaretLine(group, caretLine, previousLeaf);
+    // An empty line at the caret goes when the neighbouring line holds content or there is none on that side.
+    const droppedLine = getDroppedCaretLine(group, caretLine, neighbourLeaf);
     if (droppedLine) {
         return collapseBlockLeaves(
             group.withoutLeavesUnder(droppedLine).leaves,
@@ -202,15 +199,15 @@ export function backspaceBlockNew(contentEditable: HTMLElement,
         );
     }
 
-    // Remove the self-close tag before the caret, the way backspaceCharacterNew removes the character before it.
-    const {cursorPosition: cursor, removedLeaf} = backspaceBrNew(group, cursorPosition);
+    // Remove the self-close tag on the edit's side of the caret, the way the character there is removed.
+    const {cursorPosition: cursor, removedLeaf} = removeNeighbourBrNew(group, cursorPosition, direction);
 
-    // The line the removed tag closed is gone, or is still an empty line of another kind: Backspace ends there.
+    // The line the removed tag closed is gone, or is still an empty line of another kind: the edit ends there.
     if (removedLeaf && endsBlockEdit(group, removedLeaf, caretLine)) {
         return collapseBlockLeaves(group.leaves, cursor);
     }
 
-    return normalizeMergeLeavesNew(contentEditable, group.leaves, cursorPosition, Direction.Previous);
+    return normalizeMergeLeavesNew(contentEditable, group.leaves, cursorPosition, direction);
 }
 
 /**
@@ -270,82 +267,27 @@ function collapseBlockLeaves(leaves: Leaf[], cursorPosition: CursorPosition): Co
 }
 
 /**
- * Removes the self-close tag standing before the caret, the br closing the line above or the image ending its
- * block, the way {@link backspaceCharacterNew} removes the character before the caret.
+ * Removes the self-close tag on the edit's side of the caret, the br closing the neighbouring line or the image
+ * ending its block.
  *
  * @returns The unchanged cursor and the leaf the removal took out, if any.
  */
-function backspaceBrNew(group: LeafGroup, cursorPosition: CursorPosition) {
+function removeNeighbourBrNew(group: LeafGroup, cursorPosition: CursorPosition, direction: Direction) {
     const cursorLeaf = group.leaves.find(leaf => leaf.getNode() === cursorPosition.startContainer);
     if (!cursorLeaf) {
         return {cursorPosition, removedLeaf: undefined};
     }
 
-    const previousLeaf = group.getPrevious(cursorLeaf);
-    if (!previousLeaf || !previousLeaf.isSelfClose()) {
+    const neighbourLeaf = direction === Direction.Previous
+        ? group.getPrevious(cursorLeaf)
+        : group.getNext(cursorLeaf);
+    if (!neighbourLeaf || !neighbourLeaf.isSelfClose()) {
         return {cursorPosition, removedLeaf: undefined};
     }
 
-    group.remove(previousLeaf);
+    group.remove(neighbourLeaf);
 
-    return {cursorPosition, removedLeaf: previousLeaf};
-}
-
-/**
- * Handles Delete at the end of a line: removes the self-close tag after the caret, then drops what the
- * removal left empty. Anything still holding content merges the caret's line into the line below it.
- */
-export function deleteBlockNew(contentEditable: HTMLElement,
-                               toNormalize: DocumentFragment,
-                               cursorPosition: CursorPosition): CollapsedLeaves {
-    const leaves = getTextNodes(toNormalize)
-        .map(textNode => toLeafWithParents(contentEditable, textNode));
-    const group = new LeafGroup(leaves);
-
-    const cursorLeaf = getCursorLeaf(contentEditable, group.leaves, cursorPosition.startContainer);
-    const caretLine = cursorLeaf.getFirstLine();
-    const nextLeaf = group.getNext(cursorLeaf);
-
-    // An empty line at the caret goes when the line below holds content or there is none below it.
-    const droppedLine = getDroppedCaretLine(group, caretLine, nextLeaf);
-    if (droppedLine) {
-        return collapseBlockLeaves(
-            group.withoutLeavesUnder(droppedLine).leaves,
-            getDroppedLineCursor(group, cursorLeaf, cursorPosition)
-        );
-    }
-
-    // Remove the self-close tag after the caret, the way deleteCharacterNew removes the character after it.
-    const {cursorPosition: cursor, removedLeaf} = deleteBrNew(group, cursorPosition);
-
-    // The line the removed tag closed is gone, or is still an empty line of another kind: Delete ends there.
-    if (removedLeaf && endsBlockEdit(group, removedLeaf, caretLine)) {
-        return collapseBlockLeaves(group.leaves, cursor);
-    }
-
-    return normalizeMergeLeavesNew(contentEditable, group.leaves, cursorPosition, Direction.Next);
-}
-
-/**
- * Removes the self-close tag standing after the caret, the br closing the line below or the image ending its
- * block, the way {@link deleteCharacterNew} removes the character after the caret.
- *
- * @returns The unchanged cursor and the leaf the removal took out, if any.
- */
-function deleteBrNew(group: LeafGroup, cursorPosition: CursorPosition) {
-    const cursorLeaf = group.leaves.find(leaf => leaf.getNode() === cursorPosition.startContainer);
-    if (!cursorLeaf) {
-        return {cursorPosition, removedLeaf: undefined};
-    }
-
-    const nextLeaf = group.getNext(cursorLeaf);
-    if (!nextLeaf || !nextLeaf.isSelfClose()) {
-        return {cursorPosition, removedLeaf: undefined};
-    }
-
-    group.remove(nextLeaf);
-
-    return {cursorPosition, removedLeaf: nextLeaf};
+    return {cursorPosition, removedLeaf: neighbourLeaf};
 }
 
 /** A collapsed cursor at the end of `leaf`: after its text, or on a self-close tag. */
@@ -669,34 +611,19 @@ export function normalizeCarrierNew(contentEditable: Node,
     return collapseLeavesNew(leaves, cursorPosition);
 }
 
-/** Rebuilds `toNormalize` after Backspace through the Backspace mapper passes. */
-export function normalizeBackspaceNew(contentEditable: HTMLElement,
-                                      toNormalize: DocumentFragment,
-                                      cursorPosition: CursorPosition): CollapsedLeaves {
+/** Rebuilds `toNormalize` after Backspace or Delete through the character mapper passes. */
+export function normalizeCharacterEditNew(contentEditable: HTMLElement,
+                                          toNormalize: DocumentFragment,
+                                          cursorPosition: CursorPosition,
+                                          direction: Direction): CollapsedLeaves {
     const leaves = getTextNodes(toNormalize)
         .map(textNode => toLeafWithParents(contentEditable, textNode));
 
-    cursorPosition = backspaceCharacterNew(leaves, cursorPosition);
-    cursorPosition = selfCloseNew(leaves, cursorPosition, Direction.Previous);
+    cursorPosition = removeCharacterNew(leaves, cursorPosition, direction);
+    cursorPosition = selfCloseNew(leaves, cursorPosition, direction);
     cursorPosition = emptyLinePlaceholderNew(leaves, cursorPosition);
 
     return collapseLeavesNew(removeEmptyTextLeaves(leaves), cursorPosition);
-}
-
-/** Rebuilds `toNormalize` after Delete through the Delete mapper passes. */
-export function normalizeDeleteNew(contentEditable: HTMLElement,
-                                   toNormalize: DocumentFragment,
-                                   cursorPosition: CursorPosition): CollapsedLeaves {
-    let leaves = getTextNodes(toNormalize)
-        .map(textNode => toLeafWithParents(contentEditable, textNode));
-
-    cursorPosition = deleteCharacterNew(leaves, cursorPosition);
-    cursorPosition = selfCloseNew(leaves, cursorPosition, Direction.Next);
-    cursorPosition = emptyLinePlaceholderNew(leaves, cursorPosition);
-
-    leaves = removeEmptyTextLeaves(leaves);
-
-    return collapseLeavesNew(leaves, cursorPosition);
 }
 
 /** Drops the text leaves an edit emptied when their line still keeps standing through other content. */
@@ -720,11 +647,12 @@ function emptyLinePlaceholderNew(leaves: Leaf[], cursorPosition: CursorPosition)
 }
 
 /**
- * Removes the character before the cursor, stepping back over both units of an emoji. With the
- * cursor at the start of its text, the character goes from the closest text before it, found by
- * walking up the leaf's parents.
+ * Removes the character on `direction`'s side of the cursor, stepping over both units of an emoji. With the
+ * cursor at the start of its text for Backspace, or at its end for Delete, the character goes from the closest
+ * text on that side, found in the neighbouring leaf.
  */
-function backspaceCharacterNew(leaves: Leaf[], cursorPosition: CursorPosition) {
+function removeCharacterNew(leaves: Leaf[], cursorPosition: CursorPosition, direction: Direction) {
+    const isPrevious = direction === Direction.Previous;
     const leafIndex = leaves.findIndex(leaf => leaf.getNode() === cursorPosition.startContainer);
     const leaf = leaves[leafIndex];
     const text = leaf?.getNode();
@@ -732,68 +660,43 @@ function backspaceCharacterNew(leaves: Leaf[], cursorPosition: CursorPosition) {
         return cursorPosition;
     }
 
-    if (cursorPosition.startOffset > 0) {
-        const offset = removeCharacterBefore(text, cursorPosition.startOffset);
-        // Text is cleared - move cursor to the previous node.
+    const offset = cursorPosition.startOffset;
+    const hasCharacterInside = isPrevious ? offset > 0 : offset < text.data.length;
+    if (hasCharacterInside) {
+        const caretOffset = isPrevious ? removeCharacterBefore(text, offset) : offset;
+        if (!isPrevious) {
+            removeCharacterAfter(text, offset);
+        }
+
+        // Text is cleared - move cursor to the neighbouring node.
         if (!text.data && leaf.hasContent()) {
-            const previousNode = leaves[leafIndex - 1]?.getNode();
-            if (previousNode) {
-                const previousOffset = previousNode instanceof Text ? previousNode.data.length : 0;
-                return getCursorPositionFrom(previousNode, previousOffset, previousNode, previousOffset);
+            const neighbourNode = leaves[leafIndex + (isPrevious ? -1 : 1)]?.getNode();
+            if (neighbourNode) {
+                const neighbourOffset = isPrevious && neighbourNode instanceof Text ? neighbourNode.data.length : 0;
+                return getCursorPositionFrom(neighbourNode, neighbourOffset, neighbourNode, neighbourOffset);
             }
         }
 
-        return getCursorPositionFrom(text, offset, text, offset);
+        return getCursorPositionFrom(text, caretOffset, text, caretOffset);
     }
 
-    const previousText = getPreviousText(leaf, leaves[leafIndex - 1]);
-    if (!previousText) {
+    const neighbourText = getNeighbourText(leaf, leaves[leafIndex + (isPrevious ? -1 : 1)]);
+    if (!neighbourText) {
         return cursorPosition;
     }
 
-    const offset = removeCharacterBefore(previousText, previousText.data.length);
-    if (!previousText.data) {
-        return getCursorPositionFrom(text, 0, text, 0);
-    }
-    return getCursorPositionFrom(previousText, offset, previousText, offset);
-}
-
-/**
- * Removes the character after the cursor, stepping forward over both units of an emoji. With the
- * cursor at the end of its text, the character goes from the closest text after it, found in the
- * next leaf.
- */
-function deleteCharacterNew(leaves: Leaf[], cursorPosition: CursorPosition) {
-    const leafIndex = leaves.findIndex(leaf => leaf.getNode() === cursorPosition.startContainer);
-    const leaf = leaves[leafIndex];
-    const text = leaf?.getNode();
-    if (!leaf || !(text instanceof Text)) {
-        return cursorPosition;
+    if (isPrevious) {
+        const caretOffset = removeCharacterBefore(neighbourText, neighbourText.data.length);
+        return neighbourText.data
+            ? getCursorPositionFrom(neighbourText, caretOffset, neighbourText, caretOffset)
+            : getCursorPositionFrom(text, 0, text, 0);
     }
 
-    if (cursorPosition.startOffset < text.data.length) {
-        removeCharacterAfter(text, cursorPosition.startOffset);
-        // Text is cleared - move cursor to the next node.
-        if (!text.data && leaf.hasContent()) {
-            const nextNode = leaves[leafIndex + 1]?.getNode();
-            if (nextNode) {
-                return getCursorPositionFrom(nextNode, 0, nextNode, 0);
-            }
-        }
+    removeCharacterAfter(neighbourText, 0);
 
-        return getCursorPositionFrom(text, cursorPosition.startOffset, text, cursorPosition.startOffset);
-    }
-
-    const nextText = getNextText(leaf, leaves[leafIndex + 1]);
-    if (!nextText) {
-        return cursorPosition;
-    }
-
-    removeCharacterAfter(nextText, 0);
-    if (!text.data) {
-        return getCursorPositionFrom(nextText, 0, nextText, 0);
-    }
-    return getCursorPositionFrom(text, text.data.length, text, text.data.length);
+    return text.data
+        ? getCursorPositionFrom(text, text.data.length, text, text.data.length)
+        : getCursorPositionFrom(neighbourText, 0, neighbourText, 0);
 }
 
 /**
@@ -882,28 +785,15 @@ function removeCharacterAfter(text: Text, offset: number) {
 }
 
 /**
- * The text holding the character before `leaf`: the previous leaf's text, when it stands on the
- * same line. A br, an image or a text of another line has no character to take.
+ * The text holding the character on `neighbourLeaf`'s side of `leaf`, when it stands on the same line. A br, an
+ * image or a text of another line has no character to take.
  */
-function getPreviousText(leaf: Leaf, previousLeaf: Leaf | undefined) {
-    if (!previousLeaf || previousLeaf.getFirstLine() !== leaf.getFirstLine()) {
+function getNeighbourText(leaf: Leaf, neighbourLeaf: Leaf | undefined) {
+    if (!neighbourLeaf || neighbourLeaf.getFirstLine() !== leaf.getFirstLine()) {
         return;
     }
 
-    const text = previousLeaf.getNode();
-    return text instanceof Text && text.data ? text : undefined;
-}
-
-/**
- * The text holding the character after `leaf`: the next leaf's text, when it stands on the same
- * line. A br, an image or a text of another line has no character to take.
- */
-function getNextText(leaf: Leaf, nextLeaf: Leaf | undefined) {
-    if (!nextLeaf || nextLeaf.getFirstLine() !== leaf.getFirstLine()) {
-        return;
-    }
-
-    const text = nextLeaf.getNode();
+    const text = neighbourLeaf.getNode();
     return text instanceof Text && text.data ? text : undefined;
 }
 
@@ -924,40 +814,6 @@ function replaceWithBr(leaf: Leaf, replaceable: Node, isReplace: boolean) {
 
     return leaf;
 }
-
-// /** Rebuilds `toNormalize` after Backspace through the Backspace mapper passes. */
-// export function normalizeBackspaceNew(contentEditable: HTMLElement,
-//                                       toNormalize: DocumentFragment,
-//                                       cursorPosition: CursorPosition,
-//                                       isWholeBlockSelected?: boolean): CollapsedLeaves {
-//     const context: BackspaceContext = {
-//         contentEditable,
-//         cursorPosition,
-//         isWholeBlockSelected,
-//         br: document.createElement("br"),
-//         cursor: cursorPosition
-//     };
-//     const leaves = getTextNodes(toNormalize)
-//         .map(textNode => toLeafWithParents(contentEditable, textNode));
-//
-//     // A whole-block selection can leave the fragment without any leaf, but the mapper still needs one to turn into br.
-//     if (!leaves.some(leaf => leaf.getParents().at(-1) === cursorPosition.startContainer)) {
-//         leaves.push(toLeafWithParents(contentEditable, cursorPosition.startContainer));
-//     }
-//
-//     return collapseLeavesNew(
-//         leaves
-//             .map(leaf => backspaceFindLeafNew(leaf, context))
-//             .map(leaf => backspaceSelectionNew(leaf, context))
-//             .map(leaf => backspaceSelfCloseNew(leaf, context))
-//             .map(leaf => backspaceCharacterNew(leaf, context))
-//             .map(leaf => divideFirstLevels(leaf))
-//             .map(leaf => sortLeafParents(leaf))
-//             .map(leaf => removeSelfCloseInlines(leaf))
-//             .map(leaf => removeConsecutiveDuplicates(leaf)),
-//         context.cursor
-//     );
-// }
 
 /** Collects the text nodes and the empty elements, such as an empty cell, which have no text node to stand for them. */
 export function getTextNodes(element: Node, textNodes: Node[] = []) {

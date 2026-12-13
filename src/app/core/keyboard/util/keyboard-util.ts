@@ -52,9 +52,9 @@ import {SelfCloseRemoval, SelfCloseRemovalResult} from "@/core/keyboard/type/sel
 import {Direction} from "@/core/shared/type/direction";
 
 /** The line holding the self-close nodes Backspace takes whole, if any. */
-function getWholeLine(contentEditable: HTMLElement, nodes: readonly Node[] | undefined): HTMLElement | null {
+function getWholeLine(contentEditable: HTMLElement, nodes: readonly Node[] | undefined): HTMLElement | undefined {
     if (!nodes?.length) {
-        return null;
+        return;
     }
 
     // A br may stand inside inline tags, so its line is looked up, not taken from its parent.
@@ -62,14 +62,14 @@ function getWholeLine(contentEditable: HTMLElement, nodes: readonly Node[] | und
 }
 
 /** Whether the whole line is kept as the merge target of the line below the caret. */
-function isWholeLineKept(line: HTMLElement | null, cursorPosition: CursorPosition) {
+function isWholeLineKept(line: HTMLElement | undefined, cursorPosition: CursorPosition) {
     // An empty item above is the line the caret's line merges into, so it stays once its tags are gone.
     return !!line && isSchemaContain(line, [Display.List]) && !line.contains(cursorPosition.startContainer);
 }
 
 /** What the tags Backspace took whole left on their line, read after the range is deleted. */
-function getBackspacedResult(line: HTMLElement | null,
-                             mergeTarget: HTMLElement | null): SelfCloseRemovalResult | undefined {
+function getBackspacedResult(line: HTMLElement | undefined,
+                             mergeTarget: HTMLElement | undefined): SelfCloseRemovalResult | undefined {
     if (!line) {
         return;
     }
@@ -92,14 +92,14 @@ export function mergeBlocksNew(contentEditable: HTMLElement,
     const pressedKey = command.event instanceof KeyboardEvent ? command.event.key : "";
     const isShiftKey = command.event instanceof KeyboardEvent && command.event.shiftKey;
 
-    let removal: SelfCloseRemoval | null = null;
-    let backspacedLine: HTMLElement | null | undefined = null;
-    let wholeLine: HTMLElement | null = null;
+    let removal: SelfCloseRemoval | undefined;
+    let backspacedLine: HTMLElement | undefined;
+    let wholeLine: HTMLElement | undefined;
 
     if (isCollapsed(cursorPosition) && pressedKey === "Backspace") {
         const previousAnchor = getPreviousCharacterAnchor(contentEditable, cursorPosition);
         wholeLine = getWholeLine(contentEditable, previousAnchor.isWhole);
-        backspacedLine = isWholeLineKept(wholeLine, cursorPosition) ? null : wholeLine;
+        backspacedLine = isWholeLineKept(wholeLine, cursorPosition) ? undefined : wholeLine;
         cursorPosition = resolveCursorAnchor(contentEditable, previousAnchor, cursorPosition);
     }
 
@@ -134,7 +134,7 @@ export function mergeBlocksNew(contentEditable: HTMLElement,
 
     // A line another br still holds stands for the next item to merge into, so it is not gone for the merge.
     if (selfCloseResult?.isLineHeldBySelfClose && pressedKey === "Backspace") {
-        backspacedLine = null;
+        backspacedLine = undefined;
     }
 
     // The whole line was deleted, so there is no block left to normalize.
@@ -189,14 +189,14 @@ export function mergeBlocksNew(contentEditable: HTMLElement,
 
 /** The self-close tag a collapsed Delete removes: the one at `end`, or the one the caret stands on. */
 function getDeletedSelfClose(contentEditable: HTMLElement, cursorPosition: CursorPosition,
-                             end: CursorPosition): SelfCloseRemoval | null {
-    let selfClose: Node | null | undefined = isSchemaContain(end.startContainer, [Display.SelfClose]) ? end.startContainer : cursorPosition.startContainer;
+                             end: CursorPosition): SelfCloseRemoval | undefined {
+    let selfClose: Node | undefined = isSchemaContain(end.startContainer, [Display.SelfClose]) ? end.startContainer : cursorPosition.startContainer;
     if (!isSchemaContain(selfClose, [Display.SelfClose])) {
         selfClose = getLeafAtCursor(cursorPosition)?.node;
     }
 
     if (!selfClose || !isSchemaContain(selfClose, [Display.SelfClose])) {
-        return null;
+        return;
     }
 
     const line = getElement(contentEditable, selfClose, [Display.List, Display.FirstLevel]);
@@ -205,8 +205,8 @@ function getDeletedSelfClose(contentEditable: HTMLElement, cursorPosition: Curso
 }
 
 /** Removes the self-close tag of `removal` and reports what remains on its line. */
-function removeSelfClose(removal: SelfCloseRemoval | null): SelfCloseRemovalResult | undefined {
-    if (removal === null) {
+function removeSelfClose(removal: SelfCloseRemoval | undefined): SelfCloseRemovalResult | undefined {
+    if (!removal) {
         return;
     }
 
@@ -295,7 +295,7 @@ function removeImageBlock(contentEditable: HTMLElement, node: Node) {
     return true;
 }
 
-function isMergedIntoEmptyItem(contentEditable: HTMLElement, cursorPosition: CursorPosition, previousBlock: HTMLElement | null) {
+function isMergedIntoEmptyItem(contentEditable: HTMLElement, cursorPosition: CursorPosition, previousBlock: HTMLElement | undefined) {
     if (!previousBlock || !isSchemaContain(previousBlock, [Display.List]) || !isListEmpty(previousBlock)) {
         return false;
     }
@@ -697,12 +697,12 @@ export function addBrForEmptyBlockAndNormalize(contentEditable: HTMLElement, cur
     return normalize(contentEditable, cursorPosition);
 }
 
-function findLeaf(block: HTMLElement, container: Node, offset: number, direction: Direction): Node | null {
+function findLeaf(block: HTMLElement, container: Node, offset: number, direction: Direction): Node | undefined {
     let candidate = firstCandidate(block, container, offset, direction);
 
     while (candidate) {
         if (!block.contains(candidate)) {
-            return null;
+            return;
         }
         const leaf = direction === Direction.Previous ? getLastNonEmptyText(candidate) : getFirstText(candidate);
         if ((leaf.nodeType === Node.TEXT_NODE && leaf.textContent) || isSchemaContain(leaf, [Display.SelfClose])) {
@@ -711,16 +711,16 @@ function findLeaf(block: HTMLElement, container: Node, offset: number, direction
         candidate = direction === Direction.Previous ? getPreviousNode(block, candidate) : getNextNode(block, candidate);
     }
 
-    return null;
+    return;
 }
 
-function firstCandidate(block: HTMLElement, container: Node, offset: number, direction: Direction): Node | null {
+function firstCandidate(block: HTMLElement, container: Node, offset: number, direction: Direction): Node | undefined {
     if (container.nodeType !== Node.TEXT_NODE) {
         if (direction === Direction.Previous && offset > 0) {
-            return container.childNodes[offset - 1] ?? null;
+            return container.childNodes[offset - 1] ?? undefined;
         }
         if (direction === Direction.Next && offset < container.childNodes.length) {
-            return container.childNodes[offset] ?? null;
+            return container.childNodes[offset] ?? undefined;
         }
     }
 

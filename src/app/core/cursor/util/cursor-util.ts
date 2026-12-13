@@ -14,14 +14,14 @@ import {
     getFirstChild,
     getFirstText,
     getFirstTextNew,
-    getLastNode,
+    getLastChild,
     getLastText,
     getNextLine,
     getNextNode,
     getNextNodeNew,
+    getNotBlankLeaf,
     getPreviousLine,
     getPreviousNode,
-    getPreviousNotBlankLeaf,
     getRootElement,
     hasSelfCloseDescendant,
     isImageBlock,
@@ -30,6 +30,7 @@ import {
 } from "@/core/shared/element-util";
 import {Action, Command} from "@/core/command/type/command";
 import {getLastOwnText, getLine} from "@/core/list/util/list-util";
+import {Direction} from "@/core/shared/type/direction";
 
 export interface NodeOffset {
     readonly node: Node;
@@ -559,7 +560,7 @@ function stepBackOneCharacter(contentEditable: HTMLElement,
 
     // We are at the start of the node, go one node back.
     if (offset === 0) {
-        current = getPreviousNotBlankLeaf(contentEditable, current);
+        current = getNotBlankLeaf(contentEditable, current, Direction.Previous);
         if (current instanceof Text) {
             offset = current.data.length;
         }
@@ -676,7 +677,7 @@ function stayBeforeNextCharacter(contentEditable: HTMLElement, cursorPosition: C
 
     // A text opening at the caret is entered past the self-close tags before it and the text itself.
     if (container instanceof Text) {
-        const selfCloseBefore = countSelfCloseBefore(contentEditable, getLastNode(getPreviousNode(contentEditable, container)));
+        const selfCloseBefore = countSelfCloseBefore(contentEditable, getLastChild(getPreviousNode(contentEditable, container)));
         return collapseAnchor(blocks, start, selfCloseBefore + 1);
     }
 
@@ -686,9 +687,9 @@ function stayBeforeNextCharacter(contentEditable: HTMLElement, cursorPosition: C
 
 function keepInRebuiltBlock(contentEditable: HTMLElement, cursorPosition: CursorPosition): CursorAnchor {
     const startBlock = getElement(contentEditable, cursorPosition.startContainer as HTMLElement, [Display.FirstLevel]) as HTMLElement;
-    const previousStart = getLastNode(getPreviousNode(startBlock, cursorPosition.startContainer));
+    const previousStart = getLastChild(getPreviousNode(startBlock, cursorPosition.startContainer));
     const endBlock = getElement(contentEditable, cursorPosition.endContainer as HTMLElement, [Display.FirstLevel]) as HTMLElement;
-    const previousEnd = getLastNode(getPreviousNode(endBlock, cursorPosition.endContainer));
+    const previousEnd = getLastChild(getPreviousNode(endBlock, cursorPosition.endContainer));
 
     return {
         start: getOffsetFromBlock(startBlock, cursorPosition.startContainer, cursorPosition.startOffset),
@@ -731,7 +732,7 @@ function isCarrier(cursorPosition: CursorPosition) {
 export function getPreviousCharacterAnchor(contentEditable: HTMLElement, cursorPosition: CursorPosition): CursorAnchor {
     const container = cursorPosition.startContainer;
     const offset = cursorPosition.startOffset;
-    const previous = getPreviousNotBlankLeaf(contentEditable, container);
+    const previous = getNotBlankLeaf(contentEditable, container, Direction.Previous);
 
     // The lines are not joined yet, so the text ending the line above is where the removed range starts.
     const anchor = stepBackForRemoval(contentEditable, cursorPosition);
@@ -1058,7 +1059,7 @@ function enterNextNode(block: Node,
                        nodeOffset: NodeOffset,
                        cursorAfterTagsCount: number | boolean): NodeOffset {
     let offset = nodeOffset.offset;
-    let next: Node | null = nodeOffset.node;
+    let next: Node | undefined = nodeOffset.node;
 
     // A point inside its text, or at its start, is not at the end of a node, so nothing after it is entered.
     //if (next instanceof Text && nodeOffset.offset < next.data.length) {

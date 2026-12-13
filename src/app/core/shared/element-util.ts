@@ -5,6 +5,7 @@ import {
     getCursorPosition,
     getCursorPositionFrom
 } from "@/core/shared/type/cursor-position";
+import {Direction} from "@/core/shared/type/direction";
 import {isCursorAtEndOfBlock, isCursorAtStartOfBlock} from "@/core/cursor/cursor";
 import {getDirectChildren, getFirstListWrapper} from "@/core/list/util/list-util";
 import {newLine} from "@/core/keyboard/util/keyboard-util";
@@ -26,62 +27,37 @@ export function ensureEditorContent(contentEditable: HTMLElement,
 }
 
 /**
- * Removes the br before the cursor's block, and that block itself once the br leaves it empty.
- *
- * @returns Whether the previous block was removed, so its caller knows Backspace ended there rather than merging.
+ * Removes the element on `direction`'s side of the caret, a br or an image, and drops the block the removal leaves
+ * empty. A caret on a self-close tag removes that tag and lands on the first text after it.
  */
-export function removePrecedingElement(
-    contentEditable: HTMLElement,
-    cursorPosition: CursorPosition
-) {
-    const previous = getLastNode(getPreviousNode(contentEditable, cursorPosition.startContainer));
-    if (!previous) {
-        return;
-    }
-
-    const previousBlock = getRootElement(contentEditable, previous);
-    if (previous instanceof HTMLElement && isSchemaContain(previous, [Display.SelfClose])) {
-        previous.remove();
-    }
-
-    if (!previousBlock.hasChildNodes()) {
-        previousBlock.remove();
-    }
-}
-
-/**
- * Removes the self-close tag after the cursor, or the one the caret stands on, and drops the block the removal leaves empty.
- *
- * @returns The cursor after a removed self-close tag; otherwise the unchanged cursor.
- */
-export function removeFollowingElement(
-    contentEditable: HTMLElement,
-    cursorPosition: CursorPosition
-): CursorPosition {
+export function removeNeighbourElement(contentEditable: HTMLElement,
+                                       cursorPosition: CursorPosition,
+                                       direction: Direction): CursorPosition {
     const container = cursorPosition.startContainer;
-    const nextNode = getFirstChild(getNextNode(contentEditable, container));
-    let next;
+    const neighbourNode = direction === Direction.Previous
+        ? getLastChild(getPreviousNode(contentEditable, container))
+        : getFirstChild(getNextNode(contentEditable, container));
+
+    let neighbour = neighbourNode;
     let cursor = cursorPosition;
 
     // A caret on a self-close tag removes that tag and lands on the first text after it.
-    if (isSchemaContain(container, [Display.SelfClose])) {
-        if (!nextNode) {
+    if (direction === Direction.Next && isSchemaContain(container, [Display.SelfClose])) {
+        if (!neighbourNode) {
             return cursorPosition;
         }
 
-        next = getFirstChild(container);
-        cursor = getCursorPositionFrom(nextNode, 0, nextNode, 0);
-    } else {
-        next = nextNode;
+        neighbour = getFirstChild(container);
+        cursor = getCursorPositionFrom(neighbourNode, 0, neighbourNode, 0);
     }
 
-    if (!next) {
+    if (!neighbour) {
         return cursorPosition;
     }
 
-    const blockToRemove = getRootElement(contentEditable, next);
-    if (next instanceof HTMLElement && isSchemaContain(next, [Display.SelfClose])) {
-        next.remove();
+    const blockToRemove = getRootElement(contentEditable, neighbour);
+    if (neighbour instanceof HTMLElement && isSchemaContain(neighbour, [Display.SelfClose])) {
+        neighbour.remove();
     }
 
     if (!blockToRemove.hasChildNodes()) {
@@ -171,7 +147,7 @@ export function getRootElement(findTill: HTMLElement, child: HTMLElement | Node)
 /** The closest element of `display` holding `child`, below `findTill`. `findTill` itself is returned for a point on it, instead of climbing past it. */
 export function getElement(findTill: HTMLElement, child: HTMLElement | Text | Node, display: Display[]) {
     if (child === findTill) {
-        return findTill;
+        return findTill ?? undefined;
     }
 
     while (child.parentElement && child.parentElement !== findTill && !isSchemaContain(child, display)) {
@@ -179,7 +155,7 @@ export function getElement(findTill: HTMLElement, child: HTMLElement | Text | No
     }
 
     if (child.parentElement === findTill && !isSchemaContain(child, display)) {
-        return null;
+        return;
     }
 
     return child as HTMLElement;
@@ -226,23 +202,26 @@ export function getElementByTagName(findTill: HTMLElement, tagName: string, curs
 
 export function getNextNode(findTill: HTMLElement, node: Node) {
     while (node.parentElement && node !== findTill && !node.nextSibling) {
-        node = node.parentElement;
+        node = node.parentElement ?? undefined;
     }
 
-    return node.nextSibling;
+    return node.nextSibling ?? undefined;
 }
 
 export function getNextNodeNew(findTill: Node, node: Node) {
     while (node.parentElement && node !== findTill && !node.nextSibling) {
-        node = node.parentElement;
+        node = node.parentElement ?? undefined;
     }
 
-    return node.nextSibling;
+    return node.nextSibling ?? undefined;
 }
 
-export function getPreviousNotBlankLeaf(findTill: HTMLElement, node: Node | null) {
+/** The closest leaf holding content on `direction`'s side of `node`: text or a self-close tag. */
+export function getNotBlankLeaf(findTill: HTMLElement, node: Node | undefined, direction: Direction) {
     while (node) {
-        node = getLastNode(getPreviousNodeNew(findTill, node));
+        node = direction === Direction.Previous
+            ? getLastChild(getPreviousNodeNew(findTill, node))
+            : getFirstChild(getNextNodeNew(findTill, node));
 
         if (node instanceof Text && node.data) {
             return node;
@@ -256,23 +235,7 @@ export function getPreviousNotBlankLeaf(findTill: HTMLElement, node: Node | null
     return node;
 }
 
-export function getNextNotBlankLeaf(findTill: HTMLElement, node: Node | null) {
-    while (node) {
-        node = getFirstTextNew(getNextNodeNew(findTill, node));
-
-        if (node instanceof Text && node.data) {
-            return node;
-        }
-
-        if (isSchemaContain(node, [Display.SelfClose])) {
-            return node;
-        }
-    }
-
-    return node;
-}
-
-export function getNextNotEmptyNode(findTill: HTMLElement, node: Node | null) {
+export function getNextNotEmptyNode(findTill: HTMLElement, node: Node | undefined) {
     while (node && !node.textContent) {
         node = getNextNode(findTill, node);
     }
@@ -280,7 +243,7 @@ export function getNextNotEmptyNode(findTill: HTMLElement, node: Node | null) {
     return node;
 }
 
-export function getPreviousTextNode(findTill: HTMLElement, node: Node | null) {
+export function getPreviousTextNode(findTill: HTMLElement, node: Node | undefined) {
     while (node && !(node instanceof Text)) {
         node = getPreviousNodeNew(findTill, node);
     }
@@ -290,18 +253,18 @@ export function getPreviousTextNode(findTill: HTMLElement, node: Node | null) {
 
 export function getPreviousNode(findTill: HTMLElement, current: Node) {
     while (current.parentElement && current !== findTill && !current.previousSibling) {
-        current = current.parentElement;
+        current = current.parentElement ?? undefined;
     }
 
-    return current.previousSibling;
+    return current.previousSibling ?? undefined;
 }
 
 export function getPreviousNodeNew(findTill: HTMLElement, current: Node) {
     while (current.parentElement && current.parentElement !== findTill && !current.previousSibling) {
-        current = current.parentElement;
+        current = current.parentElement ?? undefined;
     }
 
-    return current.previousSibling;
+    return current.previousSibling ?? undefined;
 }
 
 export function getFirstText(node: Node) {
@@ -313,7 +276,7 @@ export function getFirstText(node: Node) {
 }
 
 /** How many self-close tags stand from `current` back to the text before them, `current` included. */
-export function countSelfCloseBefore(findTill: HTMLElement, current: Node | null) {
+export function countSelfCloseBefore(findTill: HTMLElement, current: Node | undefined) {
     let count = 0;
     if (!current) {
         return 0;
@@ -330,13 +293,13 @@ export function countSelfCloseBefore(findTill: HTMLElement, current: Node | null
             count++;
         }
 
-        current = getLastNode(getPreviousNodeNew(findTill, current));
+        current = getLastChild(getPreviousNodeNew(findTill, current));
     }
 
     return count;
 }
 
-export function countNodesBefore(findTill: HTMLElement, current: Node | null) {
+export function countNodesBefore(findTill: HTMLElement, current: Node | undefined) {
     let count = 0;
     if (!current) {
         return 0;
@@ -350,7 +313,7 @@ export function countNodesBefore(findTill: HTMLElement, current: Node | null) {
         }
 
         count++;
-        current = getLastNode(getPreviousNodeNew(findTill, current));
+        current = getLastChild(getPreviousNodeNew(findTill, current));
     }
 
     return count === 0 ? 0 : count - 1;
@@ -390,7 +353,7 @@ export function getLastTextNew(node: Node) {
     return currentNode;
 }
 
-export function getFirstTextNew(node: Node | null) {
+export function getFirstTextNew(node: Node | undefined) {
     while (node && node.firstChild && !(node instanceof Text)) {
         node = node.firstChild;
     }
@@ -398,23 +361,22 @@ export function getFirstTextNew(node: Node | null) {
     return node;
 }
 
-export function getFirstChild(node: Node | undefined | null) {
+export function getFirstChild(node: Node | undefined) {
     while (node && node.firstChild) {
         node = node.firstChild;
     }
 
-    return node ?? null;
+    return node;
 }
 
-// ToDo: getLastChild
-export function getLastNode(node: Node | null) {
-    let currentNode: Node | ChildNode | null = node;
+export function getLastChild(node: Node | null | undefined) {
+    let currentNode: Node | ChildNode | null | undefined = node;
 
     while (currentNode && currentNode.lastChild) {
         currentNode = currentNode.lastChild;
     }
 
-    return currentNode;
+    return currentNode ?? undefined;
 }
 
 export function getLastNonEmptyText(node: Node) {

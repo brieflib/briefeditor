@@ -13,7 +13,7 @@ export function getListsOrderNumbers(contentEditable: HTMLElement, cursorPositio
     const endList = getElement(contentEditable, cursorPosition.endContainer as HTMLElement, [Display.List]);
 
     const orderNumbers: number[] = [];
-    let current: ChildNode | null = startList;
+    let current: ChildNode | undefined = startList;
     while (current) {
         if (isSchemaContain(current, [Display.List])) {
             orderNumbers.push(getListPosition(startListElement, current));
@@ -22,7 +22,7 @@ export function getListsOrderNumbers(contentEditable: HTMLElement, cursorPositio
             break;
         }
         if (isSchemaContain(current, [Display.List, Display.ListWrapper])) {
-            current = current.firstChild;
+            current = current.firstChild ?? undefined;
             continue;
         }
         current = getNextNode(contentEditable, current);
