@@ -198,7 +198,7 @@ export function backspaceBlockNew(contentEditable: HTMLElement,
     if (droppedLine) {
         return collapseBlockLeaves(
             group.withoutLeavesUnder(droppedLine).leaves,
-            getDroppedLineCursor(group, cursorLeaf, previousLeaf, cursorPosition)
+            getDroppedLineCursor(group, cursorLeaf, previousLeaf, cursorPosition, Direction.Previous)
         );
     }
 
@@ -215,34 +215,47 @@ export function backspaceBlockNew(contentEditable: HTMLElement,
 
 /**
  * The line an empty caret line is dropped in favour of, or undefined when the caret's line keeps standing.
- * A line holding only self-close tags goes when the line before it holds content, or when there is none.
+ * A line holding only self-close tags goes when the neighbouring line holds content, or when there is none.
  */
 function getDroppedCaretLine(group: LeafGroup,
                              caretLine: Node | undefined,
-                             previousLeaf: Leaf | undefined) {
+                             neighbourLeaf: Leaf | undefined) {
     if (!group.isOnlySelfClose(caretLine)) {
         return;
     }
 
-    if (!previousLeaf) {
+    if (!neighbourLeaf) {
         return caretLine;
     }
 
-    return group.hasContent(previousLeaf.getFirstLine()) ? caretLine : undefined;
+    return group.hasContent(neighbourLeaf.getFirstLine()) ? caretLine : undefined;
 }
 
-/** The caret left by dropping the empty caret line: at the end of the content above, or at the start of the next leaf. */
+/**
+ * The caret left by dropping the empty caret line: at the near edge of the content on `direction`'s side, or at the
+ * near edge of the leaf on the other side.
+ */
 function getDroppedLineCursor(group: LeafGroup,
                               cursorLeaf: Leaf,
-                              previousLeaf: Leaf | undefined,
-                              cursorPosition: CursorPosition): CursorPosition {
-    if (previousLeaf && group.hasContent(previousLeaf.getFirstLine())) {
-        return getLeafEndCursor(previousLeaf);
+                              neighbourLeaf: Leaf | undefined,
+                              cursorPosition: CursorPosition,
+                              direction: Direction): CursorPosition {
+    if (neighbourLeaf) {
+        return direction === Direction.Previous
+            ? getLeafEndCursor(neighbourLeaf)
+            : getLeafStartCursor(neighbourLeaf);
     }
 
-    const nextLeaf = group.getNext(cursorLeaf);
+    const otherLeaf = direction === Direction.Previous
+        ? group.getNext(cursorLeaf)
+        : group.getPrevious(cursorLeaf);
+    if (!otherLeaf) {
+        return cursorPosition;
+    }
 
-    return nextLeaf ? getLeafStartCursor(nextLeaf) : cursorPosition;
+    return direction === Direction.Previous
+        ? getLeafStartCursor(otherLeaf)
+        : getLeafEndCursor(otherLeaf);
 }
 
 /**
@@ -300,41 +313,21 @@ export function deleteBlockNew(contentEditable: HTMLElement,
     const caretLine = cursorLeaf.getFirstLine();
     const nextLeaf = group.getNext(cursorLeaf);
 
-    // An empty line at the caret goes when the line below holds content, the caret landing at the start of it.
-    if (group.isOnlySelfClose(caretLine) && nextLeaf && group.hasContent(nextLeaf.getFirstLine())) {
-        return collapseLeavesNew(
-            group.withoutLeavesUnder(caretLine).withoutEmptyText().leaves,
-            getLeafStartCursor(nextLeaf)
+    // An empty line at the caret goes when the line below holds content or there is none below it.
+    const droppedLine = getDroppedCaretLine(group, caretLine, nextLeaf);
+    if (droppedLine) {
+        return collapseBlockLeaves(
+            group.withoutLeavesUnder(droppedLine).leaves,
+            getDroppedLineCursor(group, cursorLeaf, nextLeaf, cursorPosition, Direction.Next)
         );
-    }
-
-    // With nothing below it, the empty line goes and the caret lands on the previous leaf.
-    if (group.isOnlySelfClose(caretLine) && !nextLeaf) {
-        const previousLeaf = group.getPrevious(cursorLeaf);
-        if (previousLeaf) {
-            return collapseLeavesNew(
-                group.withoutLeavesUnder(caretLine).withoutEmptyText().leaves,
-                getLeafEndCursor(previousLeaf)
-            );
-        }
-
-        return collapseLeavesNew(group.withoutLeavesUnder(caretLine).withoutEmptyText().leaves, cursorPosition);
     }
 
     // Remove the self-close tag after the caret, the way deleteCharacterNew removes the character after it.
     const {cursorPosition: cursor, removedLeaf} = deleteBrNew(group, cursorPosition);
-    if (!removedLeaf) {
-        return normalizeMergeLeavesNew(contentEditable, group.leaves, cursorPosition, Direction.Next);
-    }
 
     // The line the removed tag closed is gone, or is still an empty line of another kind: Delete ends there.
-    const removedLine = removedLeaf.getFirstLine();
-    if (group.getLineLeaves(removedLine).length === 0) {
-        return collapseLeavesNew(group.withoutEmptyText().leaves, cursor);
-    }
-
-    if (removedLine?.nodeName !== caretLine?.nodeName && group.isOnlySelfClose(removedLine)) {
-        return collapseLeavesNew(group.withoutEmptyText().leaves, cursor);
+    if (removedLeaf && endsBlockEdit(group, removedLeaf, caretLine)) {
+        return collapseBlockLeaves(group.leaves, cursor);
     }
 
     return normalizeMergeLeavesNew(contentEditable, group.leaves, cursorPosition, Direction.Next);
