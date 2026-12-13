@@ -74,6 +74,20 @@ export function isAtLineEnd(contentEditable: HTMLElement, container: Node, offse
         return false;
     }
 
+    if (isSchemaContain(container, [Display.SelfClose])) {
+        // A caret on a br after text is on the break that ends the text's visual line, not at the line's end.
+        const beforeRange = new Range();
+        beforeRange.setStart(line, 0);
+        beforeRange.setEndBefore(container);
+        const before = beforeRange.cloneContents();
+        Array.from(before.childNodes)
+            .filter(child => isSchemaContain(child, [Display.ListWrapper]))
+            .forEach(child => child.remove());
+        if (before.textContent) {
+            return false;
+        }
+    }
+
     const range = new Range();
     // A caret on a self-close tag stands before it, so the tag itself is not after the caret.
     if (isSchemaContain(container, [Display.SelfClose])) {

@@ -195,21 +195,19 @@ export class Normalizer {
     }
 
     private delete(cursorPosition = getCursorPosition()): CursorPosition | undefined {
-        if (isCollapsed(cursorPosition) && isAtLineEnd(this.contentEditable, cursorPosition.startContainer, cursorPosition.startOffset)) {
+        const isLineEnd = isCollapsed(cursorPosition) &&
+            isAtLineEnd(this.contentEditable, cursorPosition.startContainer, cursorPosition.startOffset)
+
+        if (isLineEnd) {
+            // Delegates to List's merge
             const listCursor = mergeNextListItem(this.contentEditable, cursorPosition);
             if (listCursor) {
                 return listCursor;
             }
+        }
 
-            const blockResult = deleteBlockNew(this.contentEditable, cursorPosition);
-            switch (blockResult.action) {
-                case DeleteBlockAction.Cursor:
-                    return blockResult.cursorPosition;
-                case DeleteBlockAction.Merge:
-                    return this.mergeBlocks(cursorPosition, Direction.Next);
-                case DeleteBlockAction.Fallthrough:
-                    break;
-            }
+        if (!isCollapsed(cursorPosition)) {
+            return this.deleteSelection(cursorPosition);
         }
 
         const current = getRootElement(this.contentEditable, cursorPosition.endContainer);
@@ -219,7 +217,12 @@ export class Normalizer {
         }
 
         const fragment = extractContents(involved);
-        const normalized = normalizeDeleteNew(this.contentEditable, fragment, cursorPosition);
+        let normalized: CollapsedLeaves;
+        if (isLineEnd) {
+            normalized = deleteBlockNew(this.contentEditable, fragment, cursorPosition);
+        } else {
+            normalized = normalizeDeleteNew(this.contentEditable, fragment, cursorPosition);
+        }
         insertNode(involved, normalized.node);
 
         return getNormalizedCursorPosition(normalized);
@@ -245,24 +248,7 @@ export class Normalizer {
         }
 
         if (!isCollapsed(cursorPosition)) {
-            const firstBlock = getSelectedBlock(this.contentEditable, cursorPosition)[0];
-            const lastRoot = getRootElement(this.contentEditable, cursorPosition.endContainer);
-            const isWholeLines = isCursorOnWholeLines(this.contentEditable, cursorPosition);
-
-            deleteContents(cursorPosition);
-
-            // A selection ending inside a list leaves its wrapper behind, holding only a br.
-            if (firstBlock && !lastRoot.contains(firstBlock) && lastRoot.isConnected && isOnlySelfClose(lastRoot)) {
-                lastRoot.remove();
-            }
-
-            // A selection covering the whole line leaves that line empty, so Backspace gives it its br back
-            if (isWholeLines && firstBlock && firstBlock.isConnected) {
-                const br = addPlaceholder(firstBlock);
-                return this.normalize(getCursorPositionFrom(br, 0, br, 0));
-            }
-
-            return this.mergeBlocks(cursorPosition);
+            return this.backspaceSelection(cursorPosition);
         }
 
         const current = getRootElement(this.contentEditable, cursorPosition.endContainer);
@@ -281,6 +267,50 @@ export class Normalizer {
         insertNode(involved, normalized.node);
 
         return getNormalizedCursorPosition(normalized);
+    }
+
+    /** Deletes a selection, keeping the start line empty when whole lines were selected. */
+    private backspaceSelection(cursorPosition: CursorPosition): CursorPosition | undefined {
+        const firstBlock = getSelectedBlock(this.contentEditable, cursorPosition)[0];
+        const lastRoot = getRootElement(this.contentEditable, cursorPosition.endContainer);
+        const isWholeLines = isCursorOnWholeLines(this.contentEditable, cursorPosition);
+
+        deleteContents(cursorPosition);
+
+        // A selection ending inside a list leaves its wrapper behind, holding only a br.
+        if (firstBlock && !lastRoot.contains(firstBlock) && lastRoot.isConnected && isOnlySelfClose(lastRoot)) {
+            lastRoot.remove();
+        }
+
+        // A selection covering the whole line leaves that line empty, so Backspace gives it its br back.
+        if (isWholeLines && firstBlock && firstBlock.isConnected) {
+            const br = addPlaceholder(firstBlock);
+            return this.normalize(getCursorPositionFrom(br, 0, br, 0));
+        }
+
+        return this.mergeBlocks(cursorPosition);
+    }
+
+    /** Deletes a selection, keeping the start line empty when whole lines were selected. */
+    private deleteSelection(cursorPosition: CursorPosition): CursorPosition | undefined {
+        const firstBlock = getSelectedBlock(this.contentEditable, cursorPosition)[0];
+        const lastRoot = getRootElement(this.contentEditable, cursorPosition.endContainer);
+        const isWholeLines = isCursorOnWholeLines(this.contentEditable, cursorPosition);
+
+        deleteContents(cursorPosition);
+
+        // A selection ending inside a list leaves its wrapper behind, holding only a br.
+        if (firstBlock && !lastRoot.contains(firstBlock) && lastRoot.isConnected && isOnlySelfClose(lastRoot)) {
+            lastRoot.remove();
+        }
+
+        // A selection covering the whole line leaves that line empty, so Delete keeps it with its br.
+        if (isWholeLines && firstBlock && firstBlock.isConnected) {
+            const br = addPlaceholder(firstBlock);
+            return this.normalize(getCursorPositionFrom(br, 0, br, 0));
+        }
+
+        return this.mergeBlocks(cursorPosition);
     }
 }
 

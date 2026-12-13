@@ -157,7 +157,7 @@ export function mergeNextListItem(contentEditable: HTMLElement, cursorPosition: 
 
     const lastLine = getElement(contentEditable, nextLeaf, [Display.List, Display.FirstLevel]);
     if (lastLine && isSchemaContain(lastLine, [Display.List]) && !isOnlySelfClose(firstLine)) {
-        cursorPosition = removeFollowingElement(contentEditable, cursorPosition) ?? cursorPosition;
+        cursorPosition = removeFollowingElement(contentEditable, cursorPosition);
         return mergeItems(contentEditable, firstLine, lastLine, Direction.Next, cursorPosition);
     }
 }
@@ -264,6 +264,89 @@ function backspaceBrNew(group: LeafGroup, cursorPosition: CursorPosition) {
     return {cursorPosition, removedLeaf: previousLeaf};
 }
 
+/**
+ * Handles Delete at the end of a line: removes the self-close tag after the caret, then drops what the
+ * removal left empty. Anything still holding content merges the caret's line into the line below it.
+ */
+export function deleteBlockNew(contentEditable: HTMLElement,
+                               toNormalize: DocumentFragment,
+                               cursorPosition: CursorPosition): CollapsedLeaves {
+    const leaves = getTextNodes(toNormalize)
+        .map(textNode => toLeafWithParents(contentEditable, textNode));
+    const group = new LeafGroup(leaves);
+
+    const cursorLeaf = getCursorLeaf(contentEditable, group.leaves, cursorPosition.startContainer);
+    const caretLine = cursorLeaf.getFirstLine();
+    const previousLeaf = group.getPrevious(cursorLeaf);
+    const nextLeaf = group.getNext(cursorLeaf);
+    const previousLine = previousLeaf?.getFirstLine();
+    const nextLine = nextLeaf?.getFirstLine();
+
+    const hasPreviousLine = !!previousLeaf && previousLine !== caretLine;
+    const hasNextLine = !!nextLeaf && nextLine !== caretLine;
+
+    // An empty line at the caret goes when a line beside it exists, the caret landing at the end of the line
+    // above, on the line break of the empty line above, or at the start of the line below when none stands above.
+    if (group.isOnlySelfClose(caretLine) && (hasPreviousLine || hasNextLine)) {
+        let cursor = cursorPosition;
+        if (hasPreviousLine && previousLeaf && previousLine) {
+            const firstPreviousLeaf = group.getLineLeaves(previousLine)[0];
+            if (firstPreviousLeaf && group.isOnlySelfClose(previousLine)) {
+                cursor = getLeafStartCursor(firstPreviousLeaf);
+            } else {
+                cursor = getLeafEndCursor(previousLeaf);
+            }
+        } else if (nextLeaf) {
+            cursor = getLeafStartCursor(nextLeaf);
+        }
+
+        return collapseLeavesNew(
+            group.withoutLeavesUnder(caretLine).withoutEmptyText().leaves,
+            cursor
+        );
+    }
+
+    // Remove the self-close tag after the caret, the way deleteCharacterNew removes the character after it.
+    const {cursorPosition: cursor, removedLeaf} = deleteBrNew(group, cursorPosition);
+    if (!removedLeaf) {
+        return normalizeMergeLeavesNew(contentEditable, group.leaves, cursorPosition, Direction.Next);
+    }
+
+    // The line the removed tag closed is gone, or is still an empty line of another kind: Delete ends there.
+    const removedLine = removedLeaf.getFirstLine();
+    if (group.getLineLeaves(removedLine).length === 0) {
+        return collapseLeavesNew(group.withoutEmptyText().leaves, cursor);
+    }
+
+    if (removedLine?.nodeName !== caretLine?.nodeName && group.isOnlySelfClose(removedLine)) {
+        return collapseLeavesNew(group.withoutEmptyText().leaves, cursor);
+    }
+
+    return normalizeMergeLeavesNew(contentEditable, group.leaves, cursorPosition, Direction.Next);
+}
+
+/**
+ * Removes the self-close tag standing after the caret, the br closing the line below or the image ending its
+ * block, the way {@link deleteCharacterNew} removes the character after the caret.
+ *
+ * @returns The unchanged cursor and the leaf the removal took out, if any.
+ */
+function deleteBrNew(group: LeafGroup, cursorPosition: CursorPosition) {
+    const cursorLeaf = group.leaves.find(leaf => leaf.getNode() === cursorPosition.startContainer);
+    if (!cursorLeaf) {
+        return {cursorPosition, removedLeaf: undefined};
+    }
+
+    const nextLeaf = group.getNext(cursorLeaf);
+    if (!nextLeaf || !nextLeaf.isSelfClose()) {
+        return {cursorPosition, removedLeaf: undefined};
+    }
+
+    group.remove(nextLeaf);
+
+    return {cursorPosition, removedLeaf: nextLeaf};
+}
+
 /** A collapsed cursor at the end of `leaf`: after its text, or on a self-close tag. */
 function getLeafEndCursor(leaf: Leaf): CursorPosition {
     const node = leaf.getNode() as Node;
@@ -276,34 +359,6 @@ function getLeafStartCursor(leaf: Leaf): CursorPosition {
     const node = leaf.getNode() as Node;
 
     return getCursorPositionFrom(node, 0, node, 0);
-}
-
-/**
- * Handles Delete at the end of a line: a lone self-close line falls through to the character passes, a
- * following self-close block is removed, otherwise the next block is merged.
- */
-export function deleteBlockNew(contentEditable: HTMLElement,
-                               cursorPosition: CursorPosition): DeleteBlockResult {
-    const line = getElement(contentEditable, cursorPosition.endContainer, [Display.List, Display.FirstLevel]);
-    if (line && hasLoneSelfClose(line)) {
-        const root = getRootElement(contentEditable, cursorPosition.endContainer);
-        if (isSchemaContain(line, [Display.List]) || !root.nextElementSibling) {
-            return {action: DeleteBlockAction.Fallthrough};
-        }
-    }
-
-    const emptyBlockCursor = removeCurrentEmptyBlock(contentEditable, cursorPosition);
-    if (emptyBlockCursor) {
-        return {action: DeleteBlockAction.Cursor, cursorPosition: emptyBlockCursor};
-    }
-
-    const isPreviousEmptyLine = isOtherKindEmptyLine(contentEditable, cursorPosition);
-    const followingCursor = removeFollowingElement(contentEditable, cursorPosition);
-    if (isPreviousEmptyLine || followingCursor) {
-        return {action: DeleteBlockAction.Cursor, cursorPosition: followingCursor ?? cursorPosition};
-    }
-
-    return {action: DeleteBlockAction.Merge};
 }
 
 export function getNormalizedCursorPosition(normalized: CollapsedLeaves) {

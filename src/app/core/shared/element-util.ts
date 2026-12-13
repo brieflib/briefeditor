@@ -36,10 +36,9 @@ export function removePrecedingElement(
 ) {
     const previous = getLastNode(getPreviousNode(contentEditable, cursorPosition.startContainer));
     if (!previous) {
-        return false;
+        return;
     }
 
-    let isBlockRemoved = false;
     const previousBlock = getRootElement(contentEditable, previous);
     if (previous instanceof HTMLElement && isSchemaContain(previous, [Display.SelfClose])) {
         previous.remove();
@@ -47,70 +46,49 @@ export function removePrecedingElement(
 
     if (!previousBlock.hasChildNodes()) {
         previousBlock.remove();
-        isBlockRemoved = true;
     }
-
-    return isBlockRemoved;
 }
 
 /**
- * Removes the self-close node after the cursor's block, and that block itself once the node leaves it empty.
+ * Removes the self-close tag after the cursor, or the one the caret stands on, and drops the block the removal leaves empty.
  *
- * @returns The cursor after the removal, or `undefined` when nothing after the cursor was removed.
+ * @returns The cursor after a removed self-close tag; otherwise the unchanged cursor.
  */
 export function removeFollowingElement(
     contentEditable: HTMLElement,
     cursorPosition: CursorPosition
-): CursorPosition | undefined {
-    if (cursorPosition.endContainer instanceof HTMLElement &&
-        isSchemaContain(cursorPosition.endContainer, [Display.SelfClose])) {
-        const block = getRootElement(contentEditable, cursorPosition.endContainer);
-        const previousBlock = block.previousElementSibling;
+): CursorPosition {
+    const container = cursorPosition.startContainer;
+    const nextNode = getFirstChild(getNextNode(contentEditable, container));
+    let next;
+    let cursor = cursorPosition;
 
-        // A lone br only holds its block open: the block goes, and the caret lands on the line break before it.
-        if (hasLoneSelfClose(block) &&
-            previousBlock instanceof HTMLElement && isOnlySelfClose(previousBlock)) {
-            block.remove();
-            const lineBreak = getFirstText(previousBlock);
-            return getCursorPositionFrom(lineBreak, 0, lineBreak, 0);
+    // A caret on a self-close tag removes that tag and lands on the first text after it.
+    if (isSchemaContain(container, [Display.SelfClose])) {
+        if (!nextNode) {
+            return cursorPosition;
         }
 
-        let next = cursorPosition.endContainer.nextSibling
-            ? cursorPosition.endContainer.nextSibling
-            : getNextNode(contentEditable, cursorPosition.endContainer);
-        if (!next) {
-            return undefined;
-        }
-
-        cursorPosition.endContainer.remove();
-        next = getFirstText(next);
-        return getCursorPositionFrom(next, 0, next, 0);
+        next = getFirstChild(container);
+        cursor = getCursorPositionFrom(nextNode, 0, nextNode, 0);
+    } else {
+        next = nextNode;
     }
 
-    const nextNode = getNextNode(contentEditable, cursorPosition.endContainer);
-    if (!nextNode) {
-        return undefined;
+    if (!next) {
+        return cursorPosition;
     }
 
-    const next = getFirstText(nextNode);
-    const nextBlock = getRootElement(contentEditable, next);
-    let isRemoved = false;
-
+    const blockToRemove = getRootElement(contentEditable, next);
     if (next instanceof HTMLElement && isSchemaContain(next, [Display.SelfClose])) {
         next.remove();
-        isRemoved = true;
     }
 
-    if (!nextBlock.hasChildNodes()) {
-        nextBlock.remove();
-        isRemoved = true;
+    if (!blockToRemove.hasChildNodes()) {
+        blockToRemove.remove();
     }
 
-    if (!isRemoved) {
-        return undefined;
-    }
-
-    return cursorPosition;
+    return cursor;
 }
 
 /** Whether `parent` holds `child` as its only content, whitespace-only text aside. */
