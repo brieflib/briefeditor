@@ -2,7 +2,6 @@ import {
     backspaceBlockNew,
     collapseLeaves,
     CollapsedLeaves,
-    DeleteBlockAction,
     deleteBlockNew,
     extractFirstLevel,
     filterLeafParents,
