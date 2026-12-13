@@ -17,28 +17,18 @@ import {
     getElement,
     getFirstText,
     getLastNonEmptyText,
-    getLastText,
     getNextNode,
     getNextNotEmptyNode,
     getPreviousNode,
-    getRootElement,
     hasSelfCloseDescendant,
     imageSelector,
-    isImageBlock,
     isPrintableKey
 } from "@/core/shared/element-util";
 import {isCursorAtEndOfBlock, isCursorAtStartOfBlock, isCursorIntersectBlocks} from "@/core/cursor/cursor";
 import {anchorCursorOnLeaf} from "@/core/normalize/util/normalize-util";
 import {mergeLists, normalize, Normalizer} from "@/core/normalize/normalize";
 import {Display, isSchemaContain} from "@/core/normalize/type/schema";
-import {
-    maybeInsertLists,
-    mergeIntoPreviousEmptyItem,
-    mergeItems,
-    mergeNextIntoEmptyItem,
-    removeEmptyItem,
-    splitItem
-} from "@/core/list/list";
+import {maybeInsertLists, splitItem} from "@/core/list/list";
 import {getDirectChildren, getLine, isListEmpty} from "@/core/list/util/list-util";
 import {
     getLeafAtCursor,
@@ -222,159 +212,6 @@ function removeSelfClose(removal: SelfCloseRemoval | undefined): SelfCloseRemova
         isLineHeldBySelfClose: Array.from(line.childNodes)
             .some(child => isSchemaContain(child, [Display.SelfClose])),
     };
-}
-
-/** Merges the current block into the one before it (backspace at the start of a line). */
-export function mergePreviousBlock(contentEditable: HTMLElement, cursorPosition: CursorPosition = getCursorPosition()) {
-    const previousNode = getPreviousNode(contentEditable, cursorPosition.startContainer);
-    if (!previousNode) {
-        // An item opening the document has no line above it to merge into; if it's also
-        // empty it's just dropped, moving the cursor to the start of what follows (or to the
-        // paragraph the editor falls back to once the last block is gone).
-        const firstBlock = getSelectedBlock(contentEditable, cursorPosition)[0];
-        if (firstBlock && isSchemaContain(firstBlock, [Display.List]) && isListEmpty(firstBlock)) {
-            cursorPosition = removeEmptyItem(contentEditable, cursorPosition);
-            if (cursorPosition.startContainer.isConnected) {
-                return cursorPosition;
-            }
-
-            const firstText = getFirstText(contentEditable);
-            return getCursorPositionFrom(firstText, 0, firstText, 0);
-        }
-
-        return cursorPosition;
-    }
-
-    // An image block has no line to merge into: it's what the backspace removes.
-    if (removeImageBlock(contentEditable, previousNode)) {
-        return mergeLists(contentEditable, cursorPosition);
-    }
-
-    // An empty item above is the line the merge lands on, not an item to merge into - the
-    // regular merge would otherwise trade the current item's wrapper for the empty one's.
-    const previousBlock = getElement(contentEditable, getLastText(previousNode), [Display.FirstLevel, Display.List]);
-    if (isMergedIntoEmptyItem(contentEditable, cursorPosition, previousBlock)) {
-        return mergeIntoPreviousEmptyItem(contentEditable, cursorPosition);
-    }
-
-    // An empty item has nothing to carry up, so it's dropped instead, lowering any items
-    // nested in it to the line above's level; the cursor lands at the end of that line, read
-    // here before the item goes.
-    const block = getSelectedBlock(contentEditable, cursorPosition)[0];
-    if (previousBlock && block && isSchemaContain(block, [Display.List]) && isListEmpty(block)) {
-        const lastText = getLastNonEmptyText(previousNode);
-        const offset = lastText.textContent?.length ?? 0;
-        removeEmptyItem(contentEditable, cursorPosition);
-        return getCursorPositionFrom(lastText, offset, lastText, offset);
-    }
-
-    const lastText = getLastNonEmptyText(previousNode);
-    if (lastText.textContent) {
-        cursorPosition = getCursorPositionFrom(lastText, lastText.textContent.length, cursorPosition.endContainer, cursorPosition.endOffset);
-    }
-    cursorPosition = mergeBlocks(contentEditable, cursorPosition, "");
-    if (!previousNode.textContent) {
-        (previousNode as HTMLElement)?.remove();
-        // This removal stands after the merge above, so the lists it left side by side are
-        // joined here rather than by the merge's own pass.
-        return mergeLists(contentEditable, cursorPosition);
-    }
-
-    return cursorPosition;
-}
-
-/** Removes the image block `node` stands in, if any; the cursor's own line is left as it is. */
-function removeImageBlock(contentEditable: HTMLElement, node: Node) {
-    const root = getRootElement(contentEditable, node);
-    if (!isImageBlock(root)) {
-        return false;
-    }
-
-    root.remove();
-
-    return true;
-}
-
-function isMergedIntoEmptyItem(contentEditable: HTMLElement, cursorPosition: CursorPosition, previousBlock: HTMLElement | undefined) {
-    if (!previousBlock || !isSchemaContain(previousBlock, [Display.List]) || !isListEmpty(previousBlock)) {
-        return false;
-    }
-
-    const block = getSelectedBlock(contentEditable, cursorPosition)[0];
-
-    return !!block && isSchemaContain(block, [Display.List]);
-}
-
-/** Merges the block after the cursor into the current one (delete at the end of a line). */
-export function mergeNextBlock(contentEditable: HTMLElement, cursorPosition: CursorPosition = getCursorPosition()) {
-    // An empty item has no text of its own, so the browser anchors the cursor on the item
-    // itself, which would put a nested list between the cursor and the next item and have
-    // the merge delete it as selected content. Re-anchoring on the item's placeholder br
-    // instead puts the nested list after the cursor, where it belongs.
-    cursorPosition = anchorCursorOnLeaf(cursorPosition);
-    let nextNode = getNextNode(contentEditable, cursorPosition.endContainer);
-    // An empty block's placeholder br is the line itself, not content to pull up, so the
-    // merge should read the node after it instead.
-    if (nextNode && isPlaceholderOf(getSelectedBlock(contentEditable, cursorPosition)[0], nextNode)) {
-        nextNode = getNextNode(contentEditable, nextNode);
-    }
-    if (!nextNode) {
-        return cursorPosition;
-    }
-
-    // An image block has no line to pull up: it's what the delete removes.
-    if (removeImageBlock(contentEditable, nextNode)) {
-        return mergeLists(contentEditable, cursorPosition);
-    }
-
-    // An empty item at the cursor is itself the line the next item merges onto (the
-    // backspace merge from the other side), so it's dropped rather than merged into,
-    // leaving any nested list's wrapper in place and the next item at its own level.
-    if (isEmptyItemMergedInto(contentEditable, cursorPosition, nextNode)) {
-        return mergeNextIntoEmptyItem(contentEditable, cursorPosition);
-    }
-
-    const previousNode = getPreviousNode(contentEditable, cursorPosition.startContainer);
-    const isRemoved = removeEmptyBlock(contentEditable, nextNode);
-    const nextNodeFirstChild = getFirstText(nextNode);
-    if (isRemoved && previousNode) {
-        const lastText = getLastNonEmptyText(previousNode);
-        const offset = lastText.textContent?.length ?? 0;
-        return mergeLists(contentEditable, getCursorPositionFrom(lastText, offset, lastText, offset));
-    }
-    if (isRemoved) {
-        return mergeLists(contentEditable, getCursorPositionFrom(nextNodeFirstChild, 0, nextNodeFirstChild, 0));
-    }
-
-    if (!nextNode.textContent && !isSchemaContain(nextNode, [Display.SelfClose])) {
-        (nextNode as HTMLElement)?.remove();
-        return mergeLists(contentEditable, cursorPosition);
-    }
-
-    cursorPosition = getCursorPositionFrom(cursorPosition.startContainer, cursorPosition.startOffset, nextNodeFirstChild, 0);
-    return mergeBlocks(contentEditable, cursorPosition, "");
-}
-
-/** Whether `node` is the placeholder br standing in for `block`'s (empty) line. */
-function isPlaceholderOf(block: HTMLElement | undefined, node: Node) {
-    if (!block || !isListEmpty(block)) {
-        return false;
-    }
-
-    return block.contains(node) && isSchemaContain(node, [Display.SelfClose]);
-}
-
-function isEmptyItemMergedInto(contentEditable: HTMLElement, cursorPosition: CursorPosition, nextNode: Node) {
-    const block = getSelectedBlock(contentEditable, cursorPosition)[0];
-    if (!block || !isSchemaContain(block, [Display.List]) || !isListEmpty(block)) {
-        return false;
-    }
-
-    // nextNode may be the list nested inside the current item; its enclosing block says
-    // whether an item actually follows.
-    const nextBlock = getElement(contentEditable, getFirstText(nextNode), [Display.FirstLevel, Display.List]);
-
-    return isSchemaContain(nextBlock, [Display.List]);
 }
 
 /**

@@ -1,13 +1,13 @@
 import {
-    collapseLeaves,
     CollapsedLeaves,
+    collapseLeaves,
     extractFirstLevel,
     filterLeafParents,
     getInvolvedCursorPosition,
     getLeafNodes,
     getNormalizedCursorPosition,
     maybeInsertCarrier,
-    mergeListItem,
+    maybeMergeListItem,
     normalizeBlockBoundaryNew,
     normalizeBreakNew,
     normalizeCharacterEditNew,
@@ -24,6 +24,7 @@ import {
 import {
     addPlaceholder,
     ensureEditorContent,
+    getElement,
     getRootElement,
     isOnlySelfClose
 } from "@/core/shared/element-util";
@@ -52,7 +53,9 @@ import {getFirstSelectedRoot, getSelectedBlock, getSelectedBlocks, getSelectedRo
 import {getNextListWrapper, getPreviousListWrapper} from "@/core/list/util/list-util";
 import {Attributes} from "@/core/command/type/command";
 import {Carrier} from "@/core/carrier/carrier";
-import {isAtLineEnd, isAtLineStart} from "@/core/cursor/cursor";
+import {isAtLineEnd, isAtLineStart, isCursorIntersectBlocks} from "@/core/cursor/cursor";
+import {Display, isSchemaContain} from "@/core/normalize/type/schema";
+import {mergeItems} from "@/core/list/list";
 
 export class Normalizer {
     private readonly contentEditable: HTMLElement;
@@ -206,7 +209,7 @@ export class Normalizer {
 
         if (isAtBoundary) {
             // Delegates to List's merge
-            const listCursor = mergeListItem(this.contentEditable, cursorPosition, direction);
+            const listCursor = maybeMergeListItem(this.contentEditable, cursorPosition, direction);
             if (listCursor) {
                 return listCursor;
             }
@@ -232,6 +235,32 @@ export class Normalizer {
         insertNode(involved, normalized.node);
 
         return getNormalizedCursorPosition(normalized);
+    }
+
+    public letter(letter: string, cursorPosition = getCursorPosition()): CursorPosition | undefined {
+        // Read before deleting: only a selection crossing blocks joins the blocks afterwards.
+        const spansBlocks = isCursorIntersectBlocks(this.contentEditable, cursorPosition);
+        // Read before deleting: a list selection is merged from its own first and last lines.
+        const firstLine = getElement(this.contentEditable, cursorPosition.startContainer, [Display.FirstLevel, Display.List]);
+        const lastLine = getElement(this.contentEditable, cursorPosition.endContainer, [Display.FirstLevel, Display.List]);
+
+        cursorPosition = deleteContents(cursorPosition);
+
+        const text = document.createTextNode(letter);
+        insertNode(cursorPosition, text);
+        cursorPosition = getCursorPositionFrom(text, letter.length, text, letter.length);
+
+        if (!spansBlocks) {
+            return cursorPosition;
+        }
+
+        // Merging two list items is the list module's job, the same as erase does.
+        if (firstLine && lastLine &&
+            isSchemaContain(firstLine, [Display.List]) && isSchemaContain(lastLine, [Display.List])) {
+            return mergeItems(this.contentEditable, firstLine, lastLine, cursorPosition);
+        }
+
+        return this.mergeBlocks(cursorPosition, Direction.Next);
     }
 
     /** Removes a selection, keeping the start line empty when whole lines were selected. */

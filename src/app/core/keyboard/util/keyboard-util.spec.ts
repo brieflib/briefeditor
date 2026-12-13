@@ -3,12 +3,13 @@ import {
     expectCursor,
     expectHtml,
     getFirstChild,
-    getLastChild, getText,
+    getLastChild,
     keydown,
-    querySelector,
-    selectRange, testBackspace, testDelete
+    selectRange,
+    testBackspace,
+    testDelete, testLetter
 } from "@/core/shared/test-util";
-import {mergeBlocksNew, mergePreviousBlock, newLine} from "@/core/keyboard/util/keyboard-util";
+import {mergeBlocksNew} from "@/core/keyboard/util/keyboard-util";
 import {getCursorPosition} from "@/core/shared/type/cursor-position";
 import {getCursorAnchor, resolveCursorAnchor} from "@/core/cursor/util/cursor-util";
 import {AvailableClasses} from "@/core/shared/available-classes";
@@ -445,6 +446,70 @@ describe("Merge previous element", () => {
 
         expectCursor(cursorPosition, wrapper.querySelector("li")?.firstChild, 0);
     });
+
+    test("Selection from H1 spanning outer and first nested LI should merge on Backspace", () => {
+        const wrapper = createWrapper(`
+            <h1 class="start">zero</h1>
+            <ul>
+                <li class="end">first
+                    <ul>
+                        <li>second</li>
+                        <li>third</li>
+                    </ul>
+                </li>
+            </ul>
+        `);
+
+        const zero = getFirstChild(wrapper, ".start");
+        const first = getFirstChild(wrapper, ".end");
+        selectRange(zero, "ze".length, first, "fi".length);
+        const cursorPosition = testBackspace(wrapper);
+
+        expectHtml(wrapper.innerHTML, `
+            <h1 class="start">zerst</h1>
+            <ul>
+                <li>second
+                    <ul>
+                        <li>third</li>
+                    </ul>
+                </li>
+            </ul>
+        `);
+
+        expectCursor(cursorPosition, getFirstChild(wrapper, "h1"), "ze".length);
+    });
+
+    test("Selection from outer LI spanning nested list into following H1 should merge on Backspace", () => {
+        const wrapper = createWrapper(`
+            <ul>
+                <li>first
+                    <ul>
+                        <li>second</li>
+                        <li class="start">third</li>
+                    </ul>
+                </li>
+            </ul>
+            <h1 class="end">zero</h1>
+        `);
+
+        const third = getFirstChild(wrapper, ".start");
+        const zero = getFirstChild(wrapper, ".end");
+        selectRange(third, "th".length, zero, "ze".length);
+        const cursorPosition = testBackspace(wrapper);
+
+        expectHtml(wrapper.innerHTML, `
+            <ul>
+                <li>first
+                    <ul>
+                        <li>second</li>
+                        <li class="start">thro</li>
+                    </ul>
+                </li>
+            </ul>
+        `);
+
+        expectCursor(cursorPosition, getFirstChild(wrapper, "ul li"), "fi".length);
+    });
 });
 
 describe("Merge next element", () => {
@@ -711,6 +776,70 @@ describe("Merge next element", () => {
 
         expectCursor(cursorPosition, getLastChild(wrapper, "p"), 0);
     });
+
+    test("Selection from H1 spanning outer and first nested LI should merge on Delete", () => {
+        const wrapper = createWrapper(`
+            <h1 class="start">zero</h1>
+            <ul>
+                <li class="end">first
+                    <ul>
+                        <li>second</li>
+                        <li>third</li>
+                    </ul>
+                </li>
+            </ul>
+        `);
+
+        const zero = getFirstChild(wrapper, ".start");
+        const first = getFirstChild(wrapper, ".end");
+        selectRange(zero, "ze".length, first, "fi".length);
+        const cursorPosition = testDelete(wrapper);
+
+        expectHtml(wrapper.innerHTML, `
+            <h1 class="start">zerst</h1>
+            <ul>
+                <li>second
+                    <ul>
+                        <li>third</li>
+                    </ul>
+                </li>
+            </ul>
+        `);
+
+        expectCursor(cursorPosition, getFirstChild(wrapper, "h1"), "ze".length);
+    });
+
+    test("Selection from outer LI spanning nested list into following H1 should merge on Delete", () => {
+        const wrapper = createWrapper(`
+            <ul>
+                <li>first
+                    <ul>
+                        <li>second</li>
+                        <li class="start">third</li>
+                    </ul>
+                </li>
+            </ul>
+            <h1 class="end">zero</h1>
+        `);
+
+        const third = getFirstChild(wrapper, ".start");
+        const zero = getFirstChild(wrapper, ".end");
+        selectRange(third, "th".length, zero, "ze".length);
+        const cursorPosition = testDelete(wrapper);
+
+        expectHtml(wrapper.innerHTML, `
+            <ul>
+                <li>first
+                    <ul>
+                        <li>second</li>
+                        <li class="start">thro</li>
+                    </ul>
+                </li>
+            </ul>
+        `);
+
+        expectCursor(cursorPosition, getFirstChild(wrapper, "ul li"), "fi".length);
+    });
 });
 
 describe("Merge first levels", () => {
@@ -719,18 +848,15 @@ describe("Merge first levels", () => {
             <p class="start">zero</p>
             <h1 class="end">first <em>second</em></h1>
         `);
-
         const zero = getFirstChild(wrapper, ".start");
         const first = getFirstChild(wrapper, ".end");
         selectRange(zero, "ze".length, first, "fi".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
 
-        mergeBlocksNew(wrapper, keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
+
         expectHtml(wrapper.innerHTML, `
             <p class="start">ze rst <em>second</em></p>
         `);
-
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "p"), "ze ".length);
     });
 });
@@ -760,18 +886,17 @@ describe("Merge P and List selections", () => {
                 </li>
             </ul>
         `);
-
         const second = getFirstChild(wrapper, ".start");
         const fifth = getFirstChild(wrapper, ".end");
         selectRange(second, "se".length, fifth, "fi".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
 
-        mergeBlocksNew(wrapper, keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
+
         expectHtml(wrapper.innerHTML, `
              <ul>
                  <li>first
                      <ol>
-                         <li>se fth</li>
+                         <li class="start">se fth</li>
                      </ol>
                      <ul>
                          <li>six</li>
@@ -782,8 +907,6 @@ describe("Merge P and List selections", () => {
                  </li>
              </ul>
         `);
-
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "ul li ol li"), 3);
     });
 
@@ -812,14 +935,13 @@ describe("Merge P and List selections", () => {
         const second = getFirstChild(wrapper, ".start");
         const fifth = getFirstChild(wrapper, ".end");
         selectRange(second, "se".length, fifth, "fi".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
              <ul>
                  <li>first
                      <ol>
-                         <li>se fth</li>
+                         <li class="start">se fth</li>
                      </ol>
                      <ul>
                          <li>six</li>
@@ -831,7 +953,6 @@ describe("Merge P and List selections", () => {
              </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "ul li ol li"), 3);
     });
 
@@ -862,14 +983,13 @@ describe("Merge P and List selections", () => {
         const second = getFirstChild(wrapper, ".start");
         const fifth = getFirstChild(wrapper, ".end");
         selectRange(second, "se".length, fifth, "fi".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <ul>
                 <li>first
                     <ol>
-                        <li>se fth
+                        <li class="start">se fth
                             <ul>
                                 <li>six</li>
                             </ul>
@@ -880,7 +1000,6 @@ describe("Merge P and List selections", () => {
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "ul li ol li"), 3);
     });
 
@@ -895,14 +1014,12 @@ describe("Merge P and List selections", () => {
         const zero = getFirstChild(wrapper, ".start");
         const first = getFirstChild(wrapper, ".end");
         selectRange(zero, "ze".length, first, "fi".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <p class="start">ze rst</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "p"), 3);
     });
 
@@ -918,14 +1035,12 @@ describe("Merge P and List selections", () => {
         const zero = getFirstChild(wrapper, ".start");
         const second = getFirstChild(wrapper, ".end");
         selectRange(zero, "ze".length, second, "se".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <p class="start">ze cond</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "p"), 3);
     });
 
@@ -940,16 +1055,14 @@ describe("Merge P and List selections", () => {
         const zero = getFirstChild(wrapper, ".start");
         const first = getFirstChild(wrapper, ".end");
         selectRange(zero, "ze".length, first, "fi".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <ul>
                 <li class="start">ze rst</li>
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "ul li"), 3);
     });
 
@@ -964,16 +1077,14 @@ describe("Merge P and List selections", () => {
         const zero = getFirstChild(wrapper, ".start");
         const first = getFirstChild(wrapper, ".end");
         selectRange(zero, "".length, first, "fi".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown("k"));
+        const cursorPosition = testLetter(wrapper, "k");
 
-        mergeBlocksNew(wrapper, keydown("k"));
         expectHtml(wrapper.innerHTML, `
             <ul>
                 <li class="start">krst</li>
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, wrapper.querySelector("li")?.firstChild, 1);
     });
 });
@@ -1000,12 +1111,11 @@ describe("Merge nested list selections", () => {
         const zero = getFirstChild(wrapper, ".start");
         const first = getFirstChild(wrapper, ".end");
         selectRange(zero, "ze".length, first, "fi".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <ul>
-                <li>ze rst
+                <li class="start">ze rst
                     <ul>
                         <li>second</li>
                     </ul>
@@ -1016,7 +1126,6 @@ describe("Merge nested list selections", () => {
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "ul li"), 3);
     });
 
@@ -1034,16 +1143,14 @@ describe("Merge nested list selections", () => {
         const zero = getFirstChild(wrapper, ".start");
         const first = getFirstChild(wrapper, ".end");
         selectRange(zero, "ze".length, first, "fir".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <ul>
-                <li>ze st</li>
+                <li class="start">ze st</li>
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "li"), "ze ".length);
     });
 
@@ -1062,12 +1169,11 @@ describe("Merge nested list selections", () => {
         const zero = getFirstChild(wrapper, ".start");
         const first = getFirstChild(wrapper, ".end");
         selectRange(zero, "ze".length, first, "fir".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <ul>
-                <li>ze st
+                <li class="start">ze st
                     <ul>
                         <li>second</li>
                     </ul>
@@ -1075,7 +1181,6 @@ describe("Merge nested list selections", () => {
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "ul li"), 3);
     });
 
@@ -1097,12 +1202,11 @@ describe("Merge nested list selections", () => {
         const zero = getFirstChild(wrapper, ".start");
         const first = getFirstChild(wrapper, ".end");
         selectRange(zero, "ze".length, first, "fi".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <ul>
-                <li>ze rst
+                <li class="start">ze rst
                     <ul>
                         <li>second</li>
                     </ul>
@@ -1110,7 +1214,6 @@ describe("Merge nested list selections", () => {
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "ul li"), 3);
     });
 
@@ -1129,20 +1232,18 @@ describe("Merge nested list selections", () => {
         const first = getFirstChild(wrapper, ".start");
         const second = getFirstChild(wrapper, ".end");
         selectRange(first, "fi".length, second, "se".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <ul>
                 <li>zero
                     <ul>
-                        <li>fi cond</li>
+                        <li class="start">fi cond</li>
                     </ul>
                 </li>
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "ul li ul li"), 3);
     });
 
@@ -1165,16 +1266,15 @@ describe("Merge nested list selections", () => {
         const second = getFirstChild(wrapper, ".start");
         const third = getFirstChild(wrapper, ".end");
         selectRange(second, "se".length, third, "th".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <ul>
                 <li>zero
                     <ul>
                         <li>first
                             <ul>
-                                <li>se ird</li>
+                                <li class="start">se ird</li>
                             </ul>
                         </li>
                     </ul>
@@ -1182,7 +1282,6 @@ describe("Merge nested list selections", () => {
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "ul li ul li ul li"), 3);
     });
 });
@@ -1203,14 +1302,12 @@ describe("Merge P and nested list selections", () => {
         const zero = getFirstChild(wrapper, ".start");
         const second = getFirstChild(wrapper, ".end");
         selectRange(zero, "ze".length, second, "se".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <p class="start">ze cond</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "p"), 3);
     });
 
@@ -1229,9 +1326,8 @@ describe("Merge P and nested list selections", () => {
         const zero = getFirstChild(wrapper, ".start");
         const first = getFirstChild(wrapper, ".end");
         selectRange(zero, "ze".length, first, "fi".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <p class="start">ze rst</p>
             <ul>
@@ -1239,7 +1335,6 @@ describe("Merge P and nested list selections", () => {
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "p"), 3);
     });
 
@@ -1265,9 +1360,8 @@ describe("Merge P and nested list selections", () => {
         const zero = getFirstChild(wrapper, ".start");
         const third = getFirstChild(wrapper, ".end");
         selectRange(zero, "ze".length, third, "th".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <p class="start">ze ird</p>
             <ol>
@@ -1275,7 +1369,6 @@ describe("Merge P and nested list selections", () => {
             </ol>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "p"), 3);
     });
 
@@ -1294,9 +1387,8 @@ describe("Merge P and nested list selections", () => {
         const first = getFirstChild(wrapper, ".start");
         const second = getFirstChild(wrapper, ".end");
         selectRange(first, "fi".length, second, "se".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <ul>
                 <li>zero
@@ -1307,7 +1399,6 @@ describe("Merge P and nested list selections", () => {
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "ul li ul li"), 3);
     });
 
@@ -1327,14 +1418,12 @@ describe("Merge P and nested list selections", () => {
         const zero = getFirstChild(wrapper, ".start");
         const third = getFirstChild(wrapper, ".end");
         selectRange(zero, "ze".length, third, "th".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <p class="start">ze ird</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "p"), 3);
     });
 
@@ -1354,9 +1443,8 @@ describe("Merge P and nested list selections", () => {
         const zero = getFirstChild(wrapper, ".start");
         const second = getFirstChild(wrapper, ".end");
         selectRange(zero, "ze".length, second, "se".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <p class="start">ze cond</p>
             <ul>
@@ -1364,7 +1452,6 @@ describe("Merge P and nested list selections", () => {
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "p"), 3);
     });
 
@@ -1384,9 +1471,8 @@ describe("Merge P and nested list selections", () => {
         const zero = getFirstChild(wrapper, ".start");
         const first = getFirstChild(wrapper, ".end");
         selectRange(zero, "ze".length, first, "fi".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <h1 class="start">ze rst</h1>
             <ul>
@@ -1398,7 +1484,6 @@ describe("Merge P and nested list selections", () => {
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "h1"), 3);
     });
 
@@ -1418,9 +1503,8 @@ describe("Merge P and nested list selections", () => {
         const zero = getFirstChild(wrapper, ".start");
         const second = getFirstChild(wrapper, ".end");
         selectRange(zero, "ze".length, second, "se".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <h1 class="start">ze cond</h1>
             <ul>
@@ -1428,7 +1512,6 @@ describe("Merge P and nested list selections", () => {
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "h1"), 3);
     });
 
@@ -1451,9 +1534,8 @@ describe("Merge P and nested list selections", () => {
         const second = getFirstChild(wrapper, ".start");
         const third = getFirstChild(wrapper, ".end");
         selectRange(second, "se".length, third, "th".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <ul>
                 <li>zero
@@ -1468,7 +1550,6 @@ describe("Merge P and nested list selections", () => {
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "ul li ul li ul li"), 3);
     });
 
@@ -1488,14 +1569,12 @@ describe("Merge P and nested list selections", () => {
         const zero = getFirstChild(wrapper, ".start");
         const third = getFirstChild(wrapper, ".end");
         selectRange(zero, "ze".length, third, "th".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <p class="start">ze ird</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "p"), 3);
     });
 });
@@ -1513,16 +1592,14 @@ describe("Merge complete list selections", () => {
         const zero = getFirstChild(wrapper, ".start");
         const second = getFirstChild(wrapper, ".end");
         selectRange(zero, "".length, second, "se".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <ul>
                 <li class="start"> cond</li>
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, wrapper.querySelector("li")?.firstChild, 1);
     });
 
@@ -1538,14 +1615,12 @@ describe("Merge complete list selections", () => {
         const zero = getFirstChild(wrapper, ".start");
         const second = getFirstChild(wrapper, ".end");
         selectRange(zero, "ze".length, second, "se".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <p class="start">ze cond</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "p"), 3);
     });
 });
@@ -1564,16 +1639,14 @@ describe("Merge mixed UL/OL selections", () => {
         const zero = getFirstChild(wrapper, ".start");
         const first = getFirstChild(wrapper, ".end");
         selectRange(zero, "ze".length, first, "fi".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <ul>
-                <li>ze rst</li>
+                <li class="start">ze rst</li>
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "ul li"), 3);
     });
 
@@ -1591,16 +1664,14 @@ describe("Merge mixed UL/OL selections", () => {
         const zero = getFirstChild(wrapper, ".start");
         const second = getFirstChild(wrapper, ".end");
         selectRange(zero, "ze".length, second, "se".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <ul>
-                <li>ze cond</li>
+                <li class="start">ze cond</li>
             </ul>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "ul li"), 3);
     });
 });
@@ -1615,14 +1686,12 @@ describe("Cursor position after key press", () => {
         const first = getFirstChild(wrapper, ".start");
         const second = getFirstChild(wrapper, ".end");
         selectRange(first, "fi".length, second, "se".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <p class="start">fi cond</p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "p"), 3, getLastChild(wrapper, "p"), 3);
     });
 
@@ -1635,14 +1704,12 @@ describe("Cursor position after key press", () => {
         const first = getFirstChild(wrapper, ".start");
         const second = getFirstChild(wrapper, ".end");
         selectRange(first, "fi".length, second, "se".length);
-        const cursorAnchor = getCursorAnchor(wrapper, getCursorPosition(), keydown(" "));
+        const cursorPosition = testLetter(wrapper, " ");
 
-        mergeBlocksNew(wrapper, keydown(" "));
         expectHtml(wrapper.innerHTML, `
             <p class="start">fi <strong class="end">cond</strong></p>
         `);
 
-        const cursorPosition = resolveCursorAnchor(wrapper, cursorAnchor);
         expectCursor(cursorPosition, getFirstChild(wrapper, "p"), 3, getFirstChild(wrapper, "p"), 3);
     });
 

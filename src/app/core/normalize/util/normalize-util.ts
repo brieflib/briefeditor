@@ -117,9 +117,9 @@ export function normalizeReplaceBlockNew(contentEditable: Node,
  * Merges the list items across the caret's boundary: Backspace moves the caret's item into the item before it,
  * Delete moves the item after it into the caret's item.
  */
-export function mergeListItem(contentEditable: HTMLElement,
-                              cursorPosition: CursorPosition,
-                              direction: Direction): CursorPosition | undefined {
+export function maybeMergeListItem(contentEditable: HTMLElement,
+                                   cursorPosition: CursorPosition,
+                                   direction: Direction): CursorPosition | undefined {
     const caretNode = direction === Direction.Previous
         ? cursorPosition.endContainer
         : cursorPosition.startContainer;
@@ -163,7 +163,7 @@ export function mergeEmptyItemIntoPrevious(contentEditable: HTMLElement,
     }
 
     const nestedText = getFirstText(nestedWrapper);
-    const mergedCursor = mergeListItem(contentEditable, cursorPosition, Direction.Previous);
+    const mergedCursor = maybeMergeListItem(contentEditable, cursorPosition, Direction.Previous);
     if (!mergedCursor) {
         return;
     }

@@ -83,6 +83,10 @@ export function testDelete(wrapper: HTMLElement, cursorPosition = getCursorPosit
     return new Normalizer(wrapper).deleteEnsureEditorContent(cursorPosition);
 }
 
+export function testLetter(wrapper: HTMLElement, letter: string, cursorPosition = getCursorPosition()) {
+    return new Normalizer(wrapper).letter(letter, cursorPosition);
+}
+
 /** Asserts all four ends of `cursorPosition`; a collapsed cursor names only its start. */
 export function expectCursor(cursorPosition: CursorPosition | null | undefined, startContainer: Node | null | undefined,
                              startOffset: number, endContainer: Node | null | undefined = startContainer,
