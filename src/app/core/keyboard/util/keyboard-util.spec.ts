@@ -508,7 +508,69 @@ describe("Merge previous element", () => {
             </ul>
         `);
 
-        expectCursor(cursorPosition, getFirstChild(wrapper, "ul li"), "fi".length);
+        expectCursor(cursorPosition, getFirstChild(wrapper, ".start"), "th".length);
+    });
+
+    test("When cursor is at the start of H1 after nested list should merge H1 into last nested LI", () => {
+        const wrapper = createWrapper(`
+            <ul>
+                <li>first
+                    <ul>
+                        <li>second</li>
+                        <li>third</li>
+                    </ul>
+                </li>
+            </ul>
+            <h1 class="start">zero</h1>
+        `);
+
+        const zero = getFirstChild(wrapper, ".start");
+        selectRange(zero, "".length, zero, "".length);
+
+        const cursorPosition = testBackspace(wrapper);
+        expectHtml(wrapper.innerHTML, `
+            <ul>
+                <li>first
+                    <ul>
+                        <li>second</li>
+                        <li>thirdzero</li>
+                    </ul>
+                </li>
+            </ul>
+        `);
+
+        expectCursor(cursorPosition, getFirstChild(wrapper, "ul ul li:last-child"), "third".length);
+    });
+
+    test("When cursor is at the start of outer LI after H1 should merge and re-level the nested list", () => {
+        const wrapper = createWrapper(`
+            <h1>zero</h1>
+            <ul>
+                <li class="start">first
+                    <ul>
+                        <li>second</li>
+                        <li>third</li>
+                    </ul>
+                </li>
+            </ul>
+        `);
+
+        const first = getFirstChild(wrapper, ".start");
+        selectRange(first, "".length, first, "".length);
+
+        const cursorPosition = testBackspace(wrapper);
+        expectHtml(wrapper.innerHTML, `
+            <h1>zerofirst</h1>
+            <ul>
+                <li>second
+                    <ul>
+                        <li>third</li>
+                    </ul>
+                </li>
+            </ul>
+        `);
+
+        expectCursor(cursorPosition, getFirstChild(wrapper, "h1"), "zero".length);
     });
 });
 
@@ -838,7 +900,69 @@ describe("Merge next element", () => {
             </ul>
         `);
 
-        expectCursor(cursorPosition, getFirstChild(wrapper, "ul li"), "fi".length);
+        expectCursor(cursorPosition, getFirstChild(wrapper, ".start"), "th".length);
+    });
+
+    test("When cursor is at the end of nested LI before H1 should merge H1 into the nested LI", () => {
+        const wrapper = createWrapper(`
+            <ul>
+                <li>first
+                    <ul>
+                        <li>second</li>
+                        <li class="start">third</li>
+                    </ul>
+                </li>
+            </ul>
+            <h1 class="end">zero</h1>
+        `);
+
+        const third = getFirstChild(wrapper, ".start");
+        selectRange(third, "third".length, third, "third".length);
+
+        const cursorPosition = testDelete(wrapper);
+        expectHtml(wrapper.innerHTML, `
+            <ul>
+                <li>first
+                    <ul>
+                        <li>second</li>
+                        <li class="start">thirdzero</li>
+                    </ul>
+                </li>
+            </ul>
+        `);
+
+        expectCursor(cursorPosition, getFirstChild(wrapper, ".start"), "third".length);
+    });
+
+    test("When cursor is at the end of H1 before outer LI should merge and re-level the nested list", () => {
+        const wrapper = createWrapper(`
+            <h1 class="start">zero</h1>
+            <ul>
+                <li class="end">first
+                    <ul>
+                        <li>second</li>
+                        <li>third</li>
+                    </ul>
+                </li>
+            </ul>
+        `);
+
+        const zero = getFirstChild(wrapper, ".start");
+        selectRange(zero, "zero".length, zero, "zero".length);
+
+        const cursorPosition = testDelete(wrapper);
+        expectHtml(wrapper.innerHTML, `
+            <h1 class="start">zerofirst</h1>
+            <ul>
+                <li>second
+                    <ul>
+                        <li>third</li>
+                    </ul>
+                </li>
+            </ul>
+        `);
+
+        expectCursor(cursorPosition, getFirstChild(wrapper, "h1"), "zero".length);
     });
 });
 

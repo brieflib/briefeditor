@@ -55,7 +55,7 @@ import {Attributes} from "@/core/command/type/command";
 import {Carrier} from "@/core/carrier/carrier";
 import {isAtLineEnd, isAtLineStart, isCursorIntersectBlocks} from "@/core/cursor/cursor";
 import {Display, isSchemaContain} from "@/core/normalize/type/schema";
-import {mergeItems} from "@/core/list/list";
+import {maybeInsertLists, mergeItems} from "@/core/list/list";
 
 export class Normalizer {
     private readonly contentEditable: HTMLElement;
@@ -168,7 +168,12 @@ export class Normalizer {
         const normalized = normalizeMergeNew(this.contentEditable, fragment, cursorPosition, direction);
         insertNode(wrappedCursorPosition, normalized.node);
 
-        return getNormalizedCursorPosition(normalized);
+        const mergedCursorPosition = getNormalizedCursorPosition(normalized);
+        if (!mergedCursorPosition) {
+            return mergedCursorPosition;
+        }
+
+        return maybeInsertLists(this.contentEditable, mergedCursorPosition);
     }
 
     /** Divides `block` at `breakText`, moving the leaves after it into a new block of the same tag. */
@@ -234,7 +239,17 @@ export class Normalizer {
         }
         insertNode(involved, normalized.node);
 
-        return getNormalizedCursorPosition(normalized);
+        const normalizedCursorPosition = getNormalizedCursorPosition(normalized);
+        if (!normalizedCursorPosition) {
+            return normalizedCursorPosition;
+        }
+
+        // A boundary edit can leave an emptied item above its nested list.
+        if (!isAtBoundary) {
+            return normalizedCursorPosition;
+        }
+
+        return maybeInsertLists(this.contentEditable, normalizedCursorPosition);
     }
 
     public letter(letter: string, cursorPosition = getCursorPosition()): CursorPosition | undefined {
@@ -282,7 +297,14 @@ export class Normalizer {
             return this.normalize(getCursorPositionFrom(br, 0, br, 0));
         }
 
-        return this.mergeBlocks(cursorPosition);
+        const mergedCursorPosition = this.mergeBlocks(cursorPosition);
+        if (!mergedCursorPosition) {
+            return mergedCursorPosition;
+        }
+
+        // mergeBlocks keeps the mapped range for its own callers.
+        return getCursorPositionFrom(mergedCursorPosition.startContainer, mergedCursorPosition.startOffset,
+            mergedCursorPosition.startContainer, mergedCursorPosition.startOffset);
     }
 }
 

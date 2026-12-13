@@ -194,7 +194,10 @@ export function maybeInsertLists(contentEditable: HTMLElement, cursorPosition: C
         return cursorPosition;
     }
 
-    return normalizeList(listRoot, cursorPosition);
+    const normalized = normalizeLists(parseList(listRoot));
+    appendBeforeAndDelete(listRoot, convertList(normalized));
+
+    return cursorPosition;
 }
 
 /**
@@ -203,10 +206,9 @@ export function maybeInsertLists(contentEditable: HTMLElement, cursorPosition: C
  *
  * @returns The cursor, redirected if its line was dropped.
  */
-export function rebuildList(root: HTMLElement, lists: ListClass[], cursorPosition: CursorPosition,
-                            dropped?: ListClass): CursorPosition {
-    // const normalized = normalizeLists(lists, cursorPosition, dropped);
-    // appendBeforeAndDelete(root, convertList(normalized.lists));
+export function rebuildList(root: HTMLElement, lists: ListClass[], cursorPosition: CursorPosition): CursorPosition {
+    const normalized = normalizeLists(lists);
+    appendBeforeAndDelete(root, convertList(normalized));
 
     return cursorPosition;
 }
@@ -337,7 +339,7 @@ function mergeIntoEmptyItem(contentEditable: HTMLElement, cursorPosition: Cursor
 
     // A cursor on the empty item's br is the one node the rebuild discards; normalizeLists
     // carries it over to the item that took its line.
-    return rebuildList(root, lists, cursorPosition, isListClassEmpty(empty) ? empty : undefined);
+    return rebuildList(root, lists, cursorPosition);
 }
 
 /**
@@ -586,7 +588,7 @@ export function spliceListsAtCursor(contentEditable: HTMLElement, root: HTMLElem
     shiftOrderNumbers(pasted, pasted.map((_, i) => i), level);
     lists.splice(splitPoint.splitIndex, 0, ...pasted);
 
-    return rebuildList(splitPoint.root, lists, cursorPosition, isListClassEmpty(splitAt) ? splitAt : undefined);
+    return rebuildList(splitPoint.root, lists, cursorPosition);
 }
 
 function shiftOrderNumbers(lists: ListClass[], orderNumbers: number[], shift: number): ListClass[] {

@@ -365,8 +365,8 @@ function getMergeLinesNew(contentEditable: HTMLElement,
 
     if (!isCollapsed(cursorPosition)) {
         return {
-            receivingLine: getCursorRoot(contentEditable, leaves, cursorPosition.startContainer) ??
-                getCursorLine(cursorPosition.startContainer) ?? cursorPosition.startContainer,
+            receivingLine: getCursorLine(cursorPosition.startContainer) ??
+                getCursorRoot(contentEditable, leaves, cursorPosition.startContainer) ?? cursorPosition.startContainer,
             movingLine: getCursorLine(cursorPosition.endContainer) ?? cursorPosition.endContainer
         };
     }
@@ -515,12 +515,14 @@ function addPlaceholderBr(leaf: Leaf) {
 
 /**
  * Replaces the leaf's parents up to and including `movingLine` with `receivingParents`, so the leaf
- * collapses into the receiving line. A leaf outside `movingLine` is left as is.
+ * collapses into the receiving line. A leaf outside `movingLine` is left as is; when a list item
+ * moves, the lists nested in it keep their structure.
  */
 export function mergeLeafParentsNew(receivingParents: Node[], movingLine: Node, leaf: Leaf) {
     const parents = leaf.getParents();
     const movingIndex = parents.indexOf(movingLine);
-    if (movingIndex < 0) {
+    if (movingIndex < 0 ||
+        (isSchemaContain(movingLine, [Display.List]) && leaf.getFirstLine() !== movingLine)) {
         return leaf;
     }
 
