@@ -26,47 +26,6 @@ export function ensureEditorContent(contentEditable: HTMLElement,
     return getCursorPositionFrom(br, 0, br, 0);
 }
 
-/**
- * Removes the element on `direction`'s side of the caret, a br or an image, and drops the block the removal leaves
- * empty. A caret on a self-close tag removes that tag and lands on the first text after it.
- */
-export function removeNeighbourElement(contentEditable: HTMLElement,
-                                       cursorPosition: CursorPosition,
-                                       direction: Direction): CursorPosition {
-    const container = cursorPosition.startContainer;
-    const neighbourNode = direction === Direction.Previous
-        ? getLastChild(getPreviousNode(contentEditable, container))
-        : getFirstChild(getNextNode(contentEditable, container));
-
-    let neighbour = neighbourNode;
-    let cursor = cursorPosition;
-
-    // A caret on a self-close tag removes that tag and lands on the first text after it.
-    if (direction === Direction.Next && isSchemaContain(container, [Display.SelfClose])) {
-        if (!neighbourNode) {
-            return cursorPosition;
-        }
-
-        neighbour = getFirstChild(container);
-        cursor = getCursorPositionFrom(neighbourNode, 0, neighbourNode, 0);
-    }
-
-    if (!neighbour) {
-        return cursorPosition;
-    }
-
-    const blockToRemove = getRootElement(contentEditable, neighbour);
-    if (neighbour instanceof HTMLElement && isSchemaContain(neighbour, [Display.SelfClose])) {
-        neighbour.remove();
-    }
-
-    if (!blockToRemove.hasChildNodes()) {
-        blockToRemove.remove();
-    }
-
-    return cursor;
-}
-
 /** Whether `parent` holds `child` as its only content, whitespace-only text aside. */
 export function containsOnly(parent: Node, child: Node): boolean {
     const content = Array.from(parent.childNodes)

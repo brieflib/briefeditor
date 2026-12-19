@@ -1228,13 +1228,16 @@ describe("Delete", () => {
         const cursorPosition = handleKeyboardEvent(wrapper, keydown("Delete"));
         expectHtml(wrapper.innerHTML, `
             <ol>
-                <li>zero</li>
-                <li>first</li>
+                <li>zero
+                    <ol>
+                        <li class="start">first</li>
+                    </ol>
+                </li>
             </ol>
         `);
 
-        const zero = getFirstChild(wrapper, "ol li");
-        expectCursor(cursorPosition, zero, "zero".length);
+        const first = getFirstChild(wrapper, ".start");
+        expectCursor(cursorPosition, first, "".length);
     });
 
     test("Delete over the text of an item holding a nested list leaves the placeholder above the list", () => {

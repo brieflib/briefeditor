@@ -10,11 +10,11 @@ import {
     getElement,
     getFirstText,
     getNotBlankLeaf,
+    getRootElement,
     hasSelfCloseDescendant,
     imageBlockClass,
     imageSizeClasses,
-    isOnlySelfClose, isSingleSelfClose,
-    removeNeighbourElement
+    isOnlySelfClose, isSingleSelfClose
 } from "@/core/shared/element-util";
 import {Carrier} from "@/core/carrier/carrier";
 import {Attributes} from "@/core/command/type/command";
@@ -144,10 +144,39 @@ export function maybeMergeListItem(contentEditable: HTMLElement,
     const lastLine = direction === Direction.Previous ? caretLine : neighbourLine;
     let cursor = cursorPosition;
     if (!isEmptyLine || direction === Direction.Next) {
-        cursor = removeNeighbourElement(contentEditable, cursorPosition, direction);
+        cursor = removeNeighbourSelfCloseNew(contentEditable, cursorPosition, direction);
     }
 
     return mergeItems(contentEditable, firstLine, lastLine, cursor);
+}
+
+/**
+ * Removes the self-close tag on `direction`'s side of the caret and drops the root block it leaves empty.
+ * The leaves decide which node goes and where the caret lands.
+ */
+function removeNeighbourSelfCloseNew(contentEditable: HTMLElement,
+                                     cursorPosition: CursorPosition,
+                                     direction: Direction): CursorPosition {
+    const leaves = getTextNodes(contentEditable)
+        .map(textNode => toLeafWithParents(contentEditable, textNode));
+    const before = new Set(leaves.map(leaf => leaf.getNode()));
+    const cursor = selfCloseNew(leaves, cursorPosition, direction);
+    const kept = new Set(leaves.map(leaf => leaf.getNode()));
+
+    for (const node of before) {
+        if (!node || kept.has(node) || !(node instanceof HTMLElement) ||
+            !isSchemaContain(node, [Display.SelfClose])) {
+            continue;
+        }
+
+        const blockToRemove = getRootElement(contentEditable, node);
+        node.remove();
+        if (!blockToRemove.hasChildNodes()) {
+            blockToRemove.remove();
+        }
+    }
+
+    return cursor;
 }
 
 /**
