@@ -158,6 +158,12 @@ export class Normalizer {
      */
     public mergeBlocks(cursorPosition = getCursorPosition(),
                        direction = Direction.Previous): CursorPosition | undefined {
+        // First and last nodes are lists. Delegate to List module's merge.
+        const listCursor = maybeMergeListItem(this.contentEditable, cursorPosition, direction);
+        if (listCursor) {
+            return listCursor;
+        }
+
         const blocks = getSelectedBlocks(this.contentEditable, cursorPosition);
         const wrappedCursorPosition = wrapWithNeighbours(blocks.at(0), blocks.at(-1));
         if (!wrappedCursorPosition) {
@@ -207,22 +213,14 @@ export class Normalizer {
         cursorPosition = whenCursorSpansElements(this.contentEditable, cursorPosition);
         cursorPosition = anchorEmptyItemCursor(cursorPosition);
 
+        if (!isCollapsed(cursorPosition)) {
+            return this.removeSelection(cursorPosition);
+        }
+
         const container = cursorPosition.startContainer;
         const isAtBoundary = isCollapsed(cursorPosition) && (direction === Direction.Previous
             ? isAtLineStart(this.contentEditable, container, cursorPosition.startOffset)
             : isAtLineEnd(this.contentEditable, container, cursorPosition.startOffset));
-
-        if (isAtBoundary) {
-            // Delegates to List's merge
-            const listCursor = maybeMergeListItem(this.contentEditable, cursorPosition, direction);
-            if (listCursor) {
-                return listCursor;
-            }
-        }
-
-        if (!isCollapsed(cursorPosition)) {
-            return this.removeSelection(cursorPosition);
-        }
 
         const current = getRootElement(this.contentEditable, cursorPosition.endContainer);
         const involved = wrapWithNeighbours(current, current);
@@ -230,18 +228,17 @@ export class Normalizer {
             return cursorPosition;
         }
 
-        const fragment = extractContents(involved);
-        let normalized: CollapsedLeaves;
         if (isAtBoundary) {
-            normalized = normalizeBlockBoundaryNew(this.contentEditable, fragment, cursorPosition, direction);
-        } else {
-            normalized = normalizeCharacterEditNew(this.contentEditable, fragment, cursorPosition, direction);
+            return this.mergeBlocks(cursorPosition, direction);
         }
+
+        const fragment = extractContents(involved);
+        const normalized = normalizeCharacterEditNew(this.contentEditable, fragment, cursorPosition, direction);
         insertNode(involved, normalized.node);
 
         const normalizedCursorPosition = getNormalizedCursorPosition(normalized);
         if (!normalizedCursorPosition) {
-            return normalizedCursorPosition;
+            return;
         }
 
         // A boundary edit can leave an emptied item above its nested list.

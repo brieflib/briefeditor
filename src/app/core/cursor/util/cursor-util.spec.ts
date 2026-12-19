@@ -1060,6 +1060,18 @@ describe("Deletes range end from a caret on a br", () => {
         `);
         expectCursor(cursorPosition, getLastChild(wrapper, "p"), 0);
     });
+
+    test("Should move caret to the next tag when br is Deleted", () => {
+        const wrapper = createWrapper(`<ul><li class="start"><br></li><li>zero</li></ul>`);
+        const br = getFirstChild(wrapper, ".start");
+        selectRange(br, 0, br, 0);
+
+        const cursorPosition = testDelete(wrapper);
+
+        expectHtml(wrapper.innerHTML, `<ul><li>zero</li></ul>`);
+        const zero = getFirstChild(wrapper, "ul li");
+        expectCursor(cursorPosition, zero, "".length);
+    });
 });
 
 describe("List command", () => {

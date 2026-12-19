@@ -672,6 +672,13 @@ export function isOnlySelfClose(node: Node) {
     return hasSelfClose;
 }
 
+export function isSingleSelfClose(node: Node) {
+    const content = Array.from(node.childNodes)
+        .filter(child => !(child instanceof Text && !child.data.trim()));
+
+    return content.length === 1 && isSchemaContain(content[0], [Display.SelfClose]);
+}
+
 /**
  * Adds a placeholder br for `block`'s now-empty line, before any nested list wrapper -
  * appending it after everything would put it below the nested list instead.

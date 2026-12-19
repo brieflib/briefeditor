@@ -13,7 +13,7 @@ import {
     hasSelfCloseDescendant,
     imageBlockClass,
     imageSizeClasses,
-    isOnlySelfClose,
+    isOnlySelfClose, isSingleSelfClose,
     removeNeighbourElement
 } from "@/core/shared/element-util";
 import {Carrier} from "@/core/carrier/carrier";
@@ -134,14 +134,18 @@ export function maybeMergeListItem(contentEditable: HTMLElement,
     }
 
     const neighbourLine = getElement(contentEditable, neighbourLeaf, [Display.List, Display.FirstLevel]);
-    if (!neighbourLine || !isSchemaContain(neighbourLine, [Display.List]) || isOnlySelfClose(caretLine)) {
+    const isEmptyLine = isListEmpty(caretLine);
+    if (!neighbourLine || !isSchemaContain(neighbourLine, [Display.List]) || (isOnlySelfClose(caretLine) && !isEmptyLine)) {
         return;
     }
 
     // The caret's item moves into the previous one on Backspace; the next one moves into the caret's on Delete.
     const firstLine = direction === Direction.Previous ? neighbourLine : caretLine;
     const lastLine = direction === Direction.Previous ? caretLine : neighbourLine;
-    const cursor = removeNeighbourElement(contentEditable, cursorPosition, direction);
+    let cursor = cursorPosition;
+    if (!isEmptyLine || direction === Direction.Next) {
+        cursor = removeNeighbourElement(contentEditable, cursorPosition, direction);
+    }
 
     return mergeItems(contentEditable, firstLine, lastLine, cursor);
 }
@@ -151,7 +155,7 @@ export function maybeMergeListItem(contentEditable: HTMLElement,
  * moves the caret onto that nested line.
  */
 export function mergeEmptyItemIntoPrevious(contentEditable: HTMLElement,
-                                          cursorPosition: CursorPosition): CursorPosition | undefined {
+                                           cursorPosition: CursorPosition): CursorPosition | undefined {
     const emptyLine = getElement(contentEditable, cursorPosition.startContainer, [Display.List]);
     if (!emptyLine || !isListEmpty(emptyLine)) {
         return;
@@ -343,7 +347,11 @@ export function normalizeMergeLeavesNew(contentEditable: HTMLElement,
     if (mergeLeaves.length === 0) {
         mergeLeaves = [receivingLeaf];
     }
-
+    cursorPosition = selfCloseNew(leaves, cursorPosition, direction);
+    if (receivingLine instanceof HTMLElement && direction === Direction.Previous && isSingleSelfClose(receivingLine)) {
+        receivingLine.remove();
+        return addPlaceholderIfEmpty(normalizeLeavesNew(leaves), cursorPosition);
+    }
     mergeLeaves = mergeLeaves.map(leaf => mergeLeafParentsNew(receivingParents, movingLine, leaf));
 
     return addPlaceholderIfEmpty(normalizeLeavesNew(mergeLeaves), cursorPosition);
@@ -682,6 +690,7 @@ function removeCharacterNew(leaves: Leaf[], cursorPosition: CursorPosition, dire
         return getCursorPositionFrom(text, caretOffset, text, caretOffset);
     }
 
+    // Text in a neighbour node, e.g. zero inside <p>zero<span>|first</span></p>
     const neighbourText = getNeighbourText(leaf, leaves[leafIndex + (isPrevious ? -1 : 1)]);
     if (!neighbourText) {
         return cursorPosition;
@@ -717,8 +726,7 @@ function selfCloseNew(leaves: Leaf[], cursorPosition: CursorPosition, direction:
     if (direction === Direction.Previous && cursorPosition.startOffset > 0) {
         return cursorPosition;
     }
-    if (direction === Direction.Next &&
-        node instanceof Text && cursorPosition.startOffset < node.data.length) {
+    if (direction === Direction.Next && node instanceof Text && cursorPosition.startOffset < node.data.length) {
         return cursorPosition;
     }
 
@@ -732,8 +740,7 @@ function selfCloseNew(leaves: Leaf[], cursorPosition: CursorPosition, direction:
     const neighbourNode = neighbourLeaf?.getNode();
 
     // A br stands on the edit side: remove it, the caret keeps its own node.
-    if (neighbourLeaf?.getFirstLine() === leaf.getFirstLine() &&
-        isSchemaContain(neighbourNode, [Display.SelfClose])) {
+    if (isSchemaContain(neighbourNode, [Display.SelfClose])) {
         leaves.splice(neighbourIndex, 1);
         return cursorPosition;
     }
