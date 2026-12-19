@@ -575,6 +575,17 @@ describe("Merge previous element", () => {
 });
 
 describe("Merge next element", () => {
+    test("Should merge the next paragraph after deleting the last br of a multi-br line", () => {
+        const wrapper = createWrapper(`<p class="start"><br><br></p><p class="end">first</p>`);
+        const br = getLastChild(wrapper, ".start");
+        selectRange(br, 0, br, 0);
+
+        const cursorPosition = testDelete(wrapper);
+
+        expectHtml(wrapper.innerHTML, `<p class="start"><br>first</p>`);
+        expectCursor(cursorPosition, getLastChild(wrapper, ".start"), 0);
+    });
+
     test("When cursor is at the end should merge two elements", () => {
         const wrapper = createWrapper(`
             <p class="start">zero</p>

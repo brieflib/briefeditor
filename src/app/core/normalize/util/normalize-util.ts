@@ -341,19 +341,34 @@ export function normalizeMergeLeavesNew(contentEditable: HTMLElement,
     const {receivingLine, movingLine} = getMergeLinesNew(contentEditable, leaves, cursorPosition, direction);
     const receivingLeaf = getCursorLeaf(contentEditable, leaves, receivingLine);
     const receivingParents = getLineParents(receivingLeaf, receivingLine);
+    const caretLeafIndex = leaves.findIndex(leaf => leaf.getNode() === cursorPosition.startContainer);
 
     // Two empty blocks have no text node to stand for them, so the receiving line keeps its own chain
     let mergeLeaves = leaves;
     if (mergeLeaves.length === 0) {
         mergeLeaves = [receivingLeaf];
     }
+
     cursorPosition = selfCloseNew(leaves, cursorPosition, direction);
-    if (receivingLine instanceof HTMLElement && direction === Direction.Previous && isSingleSelfClose(receivingLine)) {
-        receivingLine.remove();
+
+    if (direction === Direction.Next && isOnlySelfClose(receivingLine) && !leaves.some(leaf => leaf.isOnLine(receivingLine))) {
+        const previousLeaf = leaves[caretLeafIndex - 1];
+        if (previousLeaf) {
+            cursorPosition = getLeafEndCursor(previousLeaf);
+        }
         return addPlaceholderIfEmpty(normalizeLeavesNew(leaves), cursorPosition);
     }
-    mergeLeaves = mergeLeaves.map(leaf => mergeLeafParentsNew(receivingParents, movingLine, leaf));
 
+    if (receivingLine !== movingLine && isOnlySelfClose(receivingLine)) {
+        const remainingLeaves = leaves.filter(leaf => leaf.isOnLine(receivingLine));
+        const blockIsGone = remainingLeaves.length === 0;
+        const blockTypesDiffer = receivingLine.nodeName !== movingLine.nodeName;
+        if (blockIsGone || blockTypesDiffer) {
+            return addPlaceholderIfEmpty(normalizeLeavesNew(leaves), cursorPosition);
+        }
+    }
+
+    mergeLeaves = mergeLeaves.map(leaf => mergeLeafParentsNew(receivingParents, movingLine, leaf));
     return addPlaceholderIfEmpty(normalizeLeavesNew(mergeLeaves), cursorPosition);
 }
 
