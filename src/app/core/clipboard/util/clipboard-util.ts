@@ -23,7 +23,7 @@ import {
 } from "@/core/shared/element-util";
 import {isCursorAtEndOfBlock, isCursorAtStartOfBlock} from "@/core/cursor/cursor";
 import {deleteSelection, newLine} from "@/core/keyboard/util/keyboard-util";
-import {maybeInsertLists, normalizeList, spliceListsAtCursor} from "@/core/list/list";
+import {maybeNormalizeAdjacentList, normalizeList, spliceListsAtCursor} from "@/core/list/list";
 import {getFirstListWrapper} from "@/core/list/util/list-util";
 import {atStart, escapeImageBlock, getCursorCell, getFirstCell} from "@/core/cursor/util/cursor-util";
 import {normalizeTable} from "@/core/command/util/table-util";
@@ -559,7 +559,7 @@ function pasteBetweenBlocks(contentEditable: HTMLElement, firstRoot: HTMLElement
     // A pasted list ends up standing beside the list it was dropped into; convertList reads
     // the two as one run and joins them back into a single wrapper wherever the type matches.
     if (isList) {
-        cursorPosition = maybeInsertLists(contentEditable, cursorPosition);
+        cursorPosition = maybeNormalizeAdjacentList(contentEditable, cursorPosition);
     }
 
     // The target block keeps whatever markup it had, so normalize it as well unless
@@ -604,7 +604,7 @@ function pasteIntoList(contentEditable: HTMLElement, firstRoot: HTMLElement, htm
         trailingList = trailingList.nextElementSibling;
     }
     if (trailingList) {
-        maybeInsertLists(contentEditable, getCursorPositionFromElement(trailingList));
+        maybeNormalizeAdjacentList(contentEditable, getCursorPositionFromElement(trailingList));
     }
 
     return cursorPosition;

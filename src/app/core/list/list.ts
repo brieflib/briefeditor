@@ -181,11 +181,15 @@ export function minusIndent(contentEditable: HTMLElement, cursorPosition = getCu
 }
 
 /**
- * Renormalizes the list at the cursor, or the list next to it if the cursor sits on a
- * non-list block - the case when a selection deleted from a block into the list below it
- * leaves the cursor on the block, with the list still holding what the delete left behind.
+ * Renormalizes the list at the cursor, or the nearest list immediately after or before the
+ * cursor's root block when the cursor sits on a non-list block - e.g. when a selection deleted
+ * from a block into the list below it leaves the cursor on the block, with the list still
+ * holding what the delete left behind.
+ *
+ * Parses, normalizes and rebuilds that list's markup in place. Returns the cursor unchanged,
+ * or untouched if no list is found.
  */
-export function maybeInsertLists(contentEditable: HTMLElement, cursorPosition: CursorPosition): CursorPosition {
+export function maybeNormalizeAdjacentList(contentEditable: HTMLElement, cursorPosition: CursorPosition): CursorPosition {
     const firstRoot = getFirstSelectedRoot(contentEditable, cursorPosition);
     const listRoot = isSchemaContain(firstRoot, [Display.ListWrapper])
         ? firstRoot
@@ -238,7 +242,7 @@ export function mergeItems(contentEditable: HTMLElement,
     const normalized = normalizeLists(merged);
     const listWrappers = convertList(normalized);
     appendBeforeAndDelete(lastBlock, listWrappers);
-    return new Normalizer(contentEditable).normalize(cursorPosition);
+    return cursorPosition;
 }
 
 /**
@@ -252,11 +256,9 @@ function mergeLineIntoPrevious(contentEditable: HTMLElement,
     const ownNodes = Array.from(lastLine.childNodes)
         .filter(node => !isSchemaContain(node, [Display.ListWrapper]));
 
-    if (isListEmpty(lastLine)) {
-        const selfCloseNodes = ownNodes.filter(node => isSchemaContain(node, [Display.SelfClose]));
-        selfCloseNodes[0]?.remove();
-
-        const remainingBr = selfCloseNodes[1];
+    const selfCloseNodes = ownNodes.filter(node => isSchemaContain(node, [Display.SelfClose]));
+    if (isListEmpty(lastLine) && selfCloseNodes.length !== 1) {
+        const remainingBr = selfCloseNodes[1] ?? selfCloseNodes[0];
         if (remainingBr) {
             return getCursorPositionFrom(remainingBr, 0, remainingBr, 0);
         }

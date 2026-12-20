@@ -28,7 +28,7 @@ import {isCursorAtEndOfBlock, isCursorAtStartOfBlock, isCursorIntersectBlocks} f
 import {anchorCursorOnLeaf} from "@/core/normalize/util/normalize-util";
 import {mergeLists, normalize, Normalizer} from "@/core/normalize/normalize";
 import {Display, isSchemaContain} from "@/core/normalize/type/schema";
-import {maybeInsertLists, splitItem} from "@/core/list/list";
+import {maybeNormalizeAdjacentList, splitItem} from "@/core/list/list";
 import {getDirectChildren, getLine, isListEmpty} from "@/core/list/util/list-util";
 import {
     getLeafAtCursor,
@@ -238,7 +238,7 @@ export function mergeBlocks(contentEditable: HTMLElement, cursorPosition: Cursor
     if (placeholder) {
         cursorPositionAfterDelete = getCursorPositionFrom(placeholder, 0, placeholder, 0);
     }
-    cursorPositionAfterDelete = maybeInsertLists(contentEditable, cursorPositionAfterDelete);
+    cursorPositionAfterDelete = maybeNormalizeAdjacentList(contentEditable, cursorPositionAfterDelete);
 
     if (lastBlock && lastBlock.isConnected) {
         const lastBlockCursorPosition = getCursorPositionFromElement(lastBlock);
@@ -270,7 +270,7 @@ function isHollow(block: HTMLElement) {
 
 /**
  * Removes an empty block's placeholder br once a merge has moved real content in (otherwise
- * it shows as a blank line above it), remapping the cursor off it - {@link maybeInsertLists}
+ * it shows as a blank line above it), remapping the cursor off it - {@link maybeNormalizeAdjacentList}
  * and {@link normalize} both resolve from the cursor's container, and a detached one leaves
  * them silently doing nothing.
  */

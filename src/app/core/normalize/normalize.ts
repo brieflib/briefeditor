@@ -1,5 +1,4 @@
 import {
-    CollapsedLeaves,
     collapseLeaves,
     extractFirstLevel,
     filterLeafParents,
@@ -8,13 +7,13 @@ import {
     getNormalizedCursorPosition,
     maybeInsertCarrier,
     maybeMergeListItem,
-    normalizeBlockBoundaryNew,
     normalizeBreakNew,
     normalizeCharacterEditNew,
     normalizeMergeNew,
     normalizeNew,
     normalizeRemoveNew,
     normalizeReplaceBlockNew,
+    normalizeSelfCloseNew,
     removeConsecutiveDuplicates,
     replaceLeafParents,
     setLeafParents,
@@ -55,7 +54,7 @@ import {Attributes} from "@/core/command/type/command";
 import {Carrier} from "@/core/carrier/carrier";
 import {isAtLineEnd, isAtLineStart, isCursorIntersectBlocks} from "@/core/cursor/cursor";
 import {Display, isSchemaContain} from "@/core/normalize/type/schema";
-import {maybeInsertLists, mergeItems} from "@/core/list/list";
+import {maybeNormalizeAdjacentList, mergeItems} from "@/core/list/list";
 
 export class Normalizer {
     private readonly contentEditable: HTMLElement;
@@ -161,7 +160,7 @@ export class Normalizer {
         // First and last nodes are lists. Delegate to List module's merge.
         const listCursor = maybeMergeListItem(this.contentEditable, cursorPosition, direction);
         if (listCursor) {
-            return listCursor;
+            return maybeNormalizeAdjacentList(this.contentEditable, this.normalizeSelfClose(cursorPosition, direction) ?? cursorPosition);
         }
 
         const blocks = getSelectedBlocks(this.contentEditable, cursorPosition);
@@ -179,7 +178,23 @@ export class Normalizer {
             return mergedCursorPosition;
         }
 
-        return maybeInsertLists(this.contentEditable, mergedCursorPosition);
+        return maybeNormalizeAdjacentList(this.contentEditable, mergedCursorPosition);
+    }
+
+    /** Removes the boundary self-close leaf in a rebuilt fragment and returns the mapped cursor. */
+    public normalizeSelfClose(cursorPosition = getCursorPosition(),
+                              direction = Direction.Previous): CursorPosition | undefined {
+        const current = getRootElement(this.contentEditable, cursorPosition.endContainer);
+        const involved = wrapWithNeighbours(current, current);
+        if (!involved) {
+            return cursorPosition;
+        }
+
+        const fragment = extractContents(involved);
+        const normalized = normalizeSelfCloseNew(this.contentEditable, fragment, cursorPosition, direction);
+        insertNode(involved, normalized.node);
+
+        return getNormalizedCursorPosition(normalized);
     }
 
     /** Divides `block` at `breakText`, moving the leaves after it into a new block of the same tag. */
@@ -246,7 +261,7 @@ export class Normalizer {
             return normalizedCursorPosition;
         }
 
-        return maybeInsertLists(this.contentEditable, normalizedCursorPosition);
+        return maybeNormalizeAdjacentList(this.contentEditable, normalizedCursorPosition);
     }
 
     public letter(letter: string, cursorPosition = getCursorPosition()): CursorPosition | undefined {

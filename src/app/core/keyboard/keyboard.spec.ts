@@ -1801,7 +1801,7 @@ describe("Backspace", () => {
         `);
 
         const li = querySelector(wrapper, ".start");
-        selectRange(li, "".length, li, "".length);
+        selectRange(li, 0, li, 0);
 
         const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
         expectHtml(wrapper.innerHTML, `
@@ -1818,8 +1818,8 @@ describe("Backspace", () => {
             </ul>
         `);
 
-        const br = getFirstChild(wrapper, ".start");
-        expectCursor(cursorPosition, br, "".length);
+        const zero = getFirstChild(wrapper, "ul li");
+        expectCursor(cursorPosition, zero, "zero".length);
     });
 
     test("Backspace in an empty nested item keeps the item written below it", () => {
@@ -2130,13 +2130,28 @@ describe("Backspace", () => {
     });
 
     test("Backspace at the start of an item after an image block between two lists (first with single br) joins them", () => {
-        const wrapper = createWrapper(`<ul><li><br></li></ul><p class="be-image"><img src="image.png"></p><ul><li class="start">first</li></ul>`);
+        const wrapper = createWrapper(`
+            <ul>
+                <li><br></li>
+            </ul>
+            <p class="be-image">
+                <img src="image.png">
+            </p>
+            <ul>
+                <li class="start">first</li>
+            </ul>
+        `);
 
         const first = getFirstChild(wrapper, ".start");
         selectRange(first, "".length, first, "".length);
 
         const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
-        expectHtml(wrapper.innerHTML, `<ul><li><br></li><li class="start">first</li></ul>`);
+        expectHtml(wrapper.innerHTML, `
+            <ul>
+                <li><br></li>
+                <li class="start">first</li>
+            </ul>
+        `);
 
         const joinedFirst = getFirstChild(wrapper, "li + li");
         expectCursor(cursorPosition, joinedFirst, "".length);
@@ -2202,13 +2217,28 @@ describe("Backspace", () => {
     });
 
     test("Backspace at the start of an item after an image block removes the image and keeps the list", () => {
-        const wrapper = createWrapper(`<p>zero</p><p class="be-image"><img src="image.png"></p><ul><li class="start">first</li><li>second</li></ul>`);
+        const wrapper = createWrapper(`
+            <p>zero</p>
+            <p class="be-image">
+                <img src="image.png">
+            </p>
+            <ul>
+                <li class="start">first</li>
+                <li>second</li>
+            </ul>
+        `);
 
         const first = getFirstChild(wrapper, ".start");
         selectRange(first, "".length, first, "".length);
 
         const cursorPosition = handleKeyboardEvent(wrapper, keydown("Backspace"));
-        expectHtml(wrapper.innerHTML, `<p>zero</p><ul><li class="start">first</li><li>second</li></ul>`);
+        expectHtml(wrapper.innerHTML, `
+            <p>zero</p>
+            <ul>
+                <li class="start">first</li>
+                <li>second</li>
+            </ul>
+        `);
 
         const itemFirst = getFirstChild(wrapper, "li");
         expectCursor(cursorPosition, itemFirst, "".length);
