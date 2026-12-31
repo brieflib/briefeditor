@@ -22,7 +22,7 @@ describe("Selected blocks cursor position", () => {
 });
 
 describe("Wrap with neighbours", () => {
-    test("Should skip a non-list second sibling before the block", () => {
+    test("Should include non-list siblings by default", () => {
         const wrapper = createWrapper(`<p>zero</p><p>first</p><p class="start">second</p>`);
         const first = wrapper.querySelector(".start") as HTMLElement;
         const cursorPosition = wrapWithNeighbours(first, first);
@@ -30,12 +30,36 @@ describe("Wrap with neighbours", () => {
         expect(cursorPosition?.range.toString()).toBe("firstsecond");
     });
 
-    test("Should skip a non-list second sibling after the block", () => {
+    test("Should include non-list siblings after the block by default", () => {
         const wrapper = createWrapper(`<p class="start">zero</p><p>first</p><p>second</p>`);
         const first = wrapper.querySelector(".start") as HTMLElement;
         const cursorPosition = wrapWithNeighbours(first, first);
 
         expect(cursorPosition?.range.toString()).toBe("zerofirst");
+    });
+
+    test("Should skip non-list siblings before the block when neighbours are excluded", () => {
+        const wrapper = createWrapper(`<p>zero</p><p>first</p><p class="start">second</p>`);
+        const first = wrapper.querySelector(".start") as HTMLElement;
+        const cursorPosition = wrapWithNeighbours(first, first, false);
+
+        expect(cursorPosition?.range.toString()).toBe("second");
+    });
+
+    test("Should skip non-list siblings after the block when neighbours are excluded", () => {
+        const wrapper = createWrapper(`<p class="start">zero</p><p>first</p><p>second</p>`);
+        const first = wrapper.querySelector(".start") as HTMLElement;
+        const cursorPosition = wrapWithNeighbours(first, first, false);
+
+        expect(cursorPosition?.range.toString()).toBe("zero");
+    });
+
+    test("Should include non-list siblings when neighbours are requested", () => {
+        const wrapper = createWrapper(`<p>zero</p><p class="start">first</p><p>second</p>`);
+        const first = wrapper.querySelector(".start") as HTMLElement;
+        const cursorPosition = wrapWithNeighbours(first, first, true);
+
+        expect(cursorPosition?.range.toString()).toBe("zerofirstsecond");
     });
 
     test("Should capture list wrappers two siblings away", () => {

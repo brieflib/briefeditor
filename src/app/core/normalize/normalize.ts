@@ -163,7 +163,7 @@ export class Normalizer {
         }
 
         const blocks = getSelectedBlocks(this.contentEditable, cursorPosition);
-        const wrappedCursorPosition = wrapWithNeighbours(blocks.at(0), blocks.at(-1));
+        const wrappedCursorPosition = wrapWithNeighbours(blocks.at(0), blocks.at(-1), true);
         if (!wrappedCursorPosition) {
             return cursorPosition;
         }

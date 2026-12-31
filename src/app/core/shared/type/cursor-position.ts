@@ -102,17 +102,29 @@ export function wrapCursorPosition(first?: Node, last?: Node) {
 }
 
 /**
- * Previous-previous and next-next capture lists from untouched DOM
+ * Wraps `firstRoot..lastRoot` together with list wrappers two siblings away.
+ * With `includeNeighbours` true (default), the immediate previous/next siblings are wrapped too;
+ * with false, only adjacent list wrappers are included.
  */
-export function wrapWithNeighbours(firstRoot: HTMLElement | undefined, lastRoot: HTMLElement | undefined) {
-    let first: Element | undefined = firstRoot?.previousElementSibling ?? firstRoot;
-    const previousPrevious = firstRoot?.previousElementSibling?.previousElementSibling;
+export function wrapWithNeighbours(firstRoot: HTMLElement | undefined,
+                                   lastRoot: HTMLElement | undefined,
+                                   includeNeighbours = true) {
+    let first: Element | undefined = firstRoot;
+    const previous = firstRoot?.previousElementSibling;
+    if (previous && (includeNeighbours || isSchemaContain(previous, [Display.ListWrapper]))) {
+        first = previous;
+    }
+    const previousPrevious = previous?.previousElementSibling;
     if (previousPrevious && isSchemaContain(previousPrevious, [Display.ListWrapper])) {
         first = previousPrevious;
     }
 
-    let last: Element | undefined = lastRoot?.nextElementSibling ?? lastRoot;
-    const nextNext = lastRoot?.nextElementSibling?.nextElementSibling;
+    let last: Element | undefined = lastRoot;
+    const next = lastRoot?.nextElementSibling;
+    if (next && (includeNeighbours || isSchemaContain(next, [Display.ListWrapper]))) {
+        last = next;
+    }
+    const nextNext = next?.nextElementSibling;
     if (nextNext && isSchemaContain(nextNext, [Display.ListWrapper])) {
         last = nextNext;
     }
