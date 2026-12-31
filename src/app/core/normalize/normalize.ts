@@ -211,11 +211,11 @@ export class Normalizer {
         return getNormalizedCursorPosition(normalized);
     }
 
-    public backspaceEnsureEditorContent(cursorPosition = getCursorPosition()) {
+    public backspace(cursorPosition = getCursorPosition()) {
         return this.erase(cursorPosition, Direction.Previous);
     }
 
-    public deleteEnsureEditorContent(cursorPosition = getCursorPosition()) {
+    public delete(cursorPosition = getCursorPosition()) {
         return this.erase(cursorPosition, Direction.Next);
     }
 

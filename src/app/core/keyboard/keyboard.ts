@@ -20,11 +20,11 @@ export function handleKeyboardEvent(contentEditable: HTMLElement, command: Comma
     const isShiftKey = event.shiftKey;
 
     if (pressedKey === "Backspace") {
-        return normalizer.backspaceEnsureEditorContent();
+        return normalizer.backspace();
     }
 
     if (pressedKey === "Delete") {
-        return normalizer.deleteEnsureEditorContent();
+        return normalizer.delete();
     }
 
 }

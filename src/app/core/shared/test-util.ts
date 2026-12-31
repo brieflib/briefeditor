@@ -76,11 +76,11 @@ export function testCursorPosition(wrapper: HTMLElement, cursorPosition = getCur
 }
 
 export function testBackspace(wrapper: HTMLElement, cursorPosition = getCursorPosition()) {
-    return new Normalizer(wrapper).backspaceEnsureEditorContent(cursorPosition);
+    return new Normalizer(wrapper).backspace(cursorPosition);
 }
 
 export function testDelete(wrapper: HTMLElement, cursorPosition = getCursorPosition()) {
-    return new Normalizer(wrapper).deleteEnsureEditorContent(cursorPosition);
+    return new Normalizer(wrapper).delete(cursorPosition);
 }
 
 export function testLetter(wrapper: HTMLElement, letter: string, cursorPosition = getCursorPosition()) {

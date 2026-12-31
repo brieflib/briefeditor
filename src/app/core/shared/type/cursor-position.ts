@@ -105,10 +105,19 @@ export function wrapCursorPosition(first?: Node, last?: Node) {
  * Previous-previous and next-next capture lists from untouched DOM
  */
 export function wrapWithNeighbours(firstRoot: HTMLElement | undefined, lastRoot: HTMLElement | undefined) {
-    return wrapCursorPosition(
-        firstRoot?.previousElementSibling?.previousElementSibling ?? firstRoot?.previousElementSibling ?? firstRoot,
-        lastRoot?.nextElementSibling?.nextElementSibling ?? lastRoot?.nextElementSibling ?? lastRoot
-    );
+    let first: Element | undefined = firstRoot?.previousElementSibling ?? firstRoot;
+    const previousPrevious = firstRoot?.previousElementSibling?.previousElementSibling;
+    if (previousPrevious && isSchemaContain(previousPrevious, [Display.ListWrapper])) {
+        first = previousPrevious;
+    }
+
+    let last: Element | undefined = lastRoot?.nextElementSibling ?? lastRoot;
+    const nextNext = lastRoot?.nextElementSibling?.nextElementSibling;
+    if (nextNext && isSchemaContain(nextNext, [Display.ListWrapper])) {
+        last = nextNext;
+    }
+
+    return wrapCursorPosition(first, last);
 }
 
 /**
