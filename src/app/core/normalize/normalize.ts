@@ -22,7 +22,6 @@ import {
 } from "@/core/normalize/util/normalize-util";
 import {
     addPlaceholder,
-    ensureEditorContent,
     getElement,
     getRootElement,
     isOnlySelfClose
@@ -213,11 +212,11 @@ export class Normalizer {
     }
 
     public backspaceEnsureEditorContent(cursorPosition = getCursorPosition()) {
-        return ensureEditorContent(this.contentEditable, this.erase(cursorPosition, Direction.Previous));
+        return this.erase(cursorPosition, Direction.Previous);
     }
 
     public deleteEnsureEditorContent(cursorPosition = getCursorPosition()) {
-        return ensureEditorContent(this.contentEditable, this.erase(cursorPosition, Direction.Next));
+        return this.erase(cursorPosition, Direction.Next);
     }
 
     /**

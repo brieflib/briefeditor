@@ -250,6 +250,13 @@ export function normalizeMergeLeavesNew(contentEditable: HTMLElement,
                                         cursorPosition: CursorPosition,
                                         direction = Direction.Previous): CollapsedLeaves {
     const {receivingLine, movingLine} = getMergeLinesNew(contentEditable, leaves, cursorPosition, direction);
+
+    if (receivingLine === contentEditable) {
+        const normalized = addPlaceholderIfEmpty([], cursorPosition);
+        contentEditable.append(normalized.node);
+        return normalized;
+    }
+
     const receivingLeaf = getCursorLeaf(contentEditable, leaves, receivingLine);
     const receivingParents = getLineParents(receivingLeaf, receivingLine);
     const caretLeafIndex = leaves.findIndex(leaf => leaf.getNode() === cursorPosition.startContainer);
@@ -393,6 +400,13 @@ function getLineParents(leaf: Leaf, line: Node) {
  * mapped through them.
  */
 function addPlaceholderIfEmpty(leaves: Leaf[], cursorPosition: CursorPosition): CollapsedLeaves {
+    if (leaves.length === 0) {
+        const paragraph = document.createElement("p");
+        const br = document.createElement("br");
+        const placeholder = new Leaf([paragraph, br]);
+        return collapseLeavesNew([placeholder], getCursorPositionFrom(br, 0, br, 0));
+    }
+
     const leaf = leaves.at(0);
     // The merged result has nothing to render, so add a placeholder br.
     if (leaf && leaves.every(item => !item.hasNodeContent())) {

@@ -11,21 +11,6 @@ import {getDirectChildren, getFirstListWrapper} from "@/core/list/util/list-util
 import {newLine} from "@/core/keyboard/util/keyboard-util";
 import {readSplitPoint} from "@/core/list/list";
 
-/** Restores the editor's empty paragraph when an edit removed every block. */
-export function ensureEditorContent(contentEditable: HTMLElement,
-                                    cursorPosition: CursorPosition | undefined): CursorPosition | undefined {
-    if (contentEditable.firstElementChild) {
-        return cursorPosition;
-    }
-
-    const paragraph = document.createElement("p");
-    const br = document.createElement("br");
-    paragraph.appendChild(br);
-    contentEditable.appendChild(paragraph);
-
-    return getCursorPositionFrom(br, 0, br, 0);
-}
-
 /** Whether `parent` holds `child` as its only content, whitespace-only text aside. */
 export function containsOnly(parent: Node, child: Node): boolean {
     const content = Array.from(parent.childNodes)
